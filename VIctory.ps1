@@ -8,7 +8,8 @@ param(
     [string]$PastaJogo,
     [string]$PerfilOrigem,
     [ValidateSet('series-x','series-s')]
-    [string]$Console = 'series-x'
+    [string]$Console = 'series-x',
+    [switch]$NoPause
 )
 
 $ErrorActionPreference = 'Stop'

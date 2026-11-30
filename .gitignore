@@ -46,6 +46,7 @@
 /ferramentas/*
 !/ferramentas/classificar-materiais.py
 !/ferramentas/medir-uploads.py
+!/ferramentas/test_medir_uploads.py
 !/docs/cpu-gpu-e-uploads.md
 !/docs/uploads-rtx3060.json
 !/patches/teste-blocos-gpu.patch
