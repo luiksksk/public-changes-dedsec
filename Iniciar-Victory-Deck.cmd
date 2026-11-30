@@ -13,6 +13,10 @@ if not exist "%APP%" (
     exit /b 1
 )
 
+if exist "%ROOT%assets\victory-deck.ico" if exist "%ROOT%ferramentas\criar-atalho.ps1" (
+    powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%ferramentas\criar-atalho.ps1" -Root "%ROOT%" >nul 2>&1
+)
+
 set "PY_EXE="
 call :find_python
 

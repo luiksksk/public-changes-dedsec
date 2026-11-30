@@ -11,7 +11,7 @@
 ## Início Rápido (VIctory Engine Deck)
 
 1. Clone ou baixe este repositório (`git clone https://github.com/luiksksk/public-changes-dedsec.git`).
-2. Abra **`Iniciar-Victory-Deck.cmd`** com dois cliques (baixa e instala **Python 3.12** e **Pillow** automaticamente se faltarem — ignora o atalho vazio da Microsoft Store).
+2. Abra **`Iniciar-Victory-Deck.cmd`** com dois cliques (baixa e instala **Python 3.12** e **Pillow** automaticamente se faltarem — ignora o atalho vazio da Microsoft Store). Na primeira execução ele também cria na **Área de Trabalho** o atalho **`VIctory Engine Deck`**, já com o ícone oficial do emblema do launcher.
 3. Clique em **`DEPENDÊNCIAS`** (ou **`BAIXAR DEPS!`**) no topo do launcher e depois em **`BAIXAR TUDO FALTANDO`** para baixar automaticamente em 1 clique — **sem precisar de Rust nem Visual Studio**:
    - os runtimes pré-compilados oficiais **`victory.exe`** (NVIDIA RTX / AMD RDNA2+) e **`victory-rx580.exe`** (AMD RX 580 sem Mesh Shaders);
    - o **Direct3D 12 Agility SDK (`D3D12Core.dll`)** oficial da Microsoft;
@@ -55,11 +55,18 @@ GTA VI foi projetado para o SSD NVMe do Xbox Series (2,4 GB/s e 0,1 ms de latên
 | --- | --- |
 | **Multi-GPU (3 Motores)** | **NVIDIA RTX (`v21 PGO` + `stack9` + Wave32 DXIL + 11 patches Hydra RAGE 9 + Modo HD Turbo + DLSS 2x–6x)**, **AMD RDNA2+** (`Wave64` nativo) e **AMD RX 580 / Sem Mesh Shaders** (`bymsec/victory-rx580`, `THIN=1`, listas `skip_*` anti-travamento, overflow 8 GB e patches de LOD/sombras). |
 | **Configurações em 4 Abas** | Menu organizado em **Imagem**, **Tela e Controles**, **Luz e Efeitos (11 controles Hydra RAGE 9: Sombras, Volumetria, LOD, Small Cull, Vegetação/Tesselação)** e **Motor** (**Modo HD Mecânico 150 MB/s**, P-Cores, Placed Order, Pacote Turbo `v21`, Relay, Card Steps, Soft Views, `RO_BAR` ReBAR PCIe 4/5 e troca opcional de `.exe`). |
+| **Janela Redimensionável** | Arraste as bordas ou maximize o launcher: o cockpit mantém a proporção, escala textos/botões/barras e centraliza a interface sem cortar conteúdo. |
 | **Patch `v21` Completo** | [`patches/VIctory-NVIDIA-v2026.11.30.01-rtx3060-v21.patch`](patches/VIctory-NVIDIA-v2026.11.30.01-rtx3060-v21.patch) sobre `VIctory-NVIDIA v2026.11.30.01` (`c71899d9`): PRs `#3476/#3500/#3501/#3502/#3686/#3958/#3974`, 11 patches Hydra RAGE 9, **Modo HD Turbo (`512 KiB` slabs)**, HUD F3 colorido e `CardCpu::Lazy`. |
 | **Aquecimento de Cache** | Botões dedicados **`AQUECER SHADERS`**, **`AQUECER PIPELINES`** e **`PRÉ-COMPILAR TUDO`** com barra de progresso em tempo real, detecção da biblioteca `pipelines/adapters/*/host-pipelines.bin` (`v2026.11.30.01`) e aviso contra cache frio. |
-| **Limpeza de RAM (40s)** | Aplica `EmptyWorkingSet` no processo do jogo sob pressão de RAM (`>= 78%` ou `< 5 GiB` livres) para conter vazamento sem causar stutter em PCs com 32 GB+ RAM. |
+| **Limpeza de RAM (40s)** | Aplica `EmptyWorkingSet` no processo do jogo sob pressão de RAM (`>= 78%` ou `< 5 GiB` livres). É opcional: em PCs com 32 GB+ pode ser desativada nas configurações para eliminar qualquer pausa residual. |
 | **Atualizador pelo GitHub** | Botão **`ATUALIZAÇÕES`** verifica novos commits no repositório `luiksksk/public-changes-dedsec` automaticamente ao abrir e aplica a atualização em 1 clique (via `git pull --ff-only` ou ZIP oficial do GitHub com backup automático, preservando suas configurações, saves e caches). |
 | **Gerenciador de Dependências** | Botão **`DEPENDÊNCIAS`** verifica e instala pacotes Python, Microsoft Agility SDK 1.620.2, NVIDIA Streamline + DLSS 4 (Python puro), AMD FidelityFX SDK v2.4.0 e os runtimes oficiais. |
+
+> **Avisos importantes**
+>
+> - **AMD RX 580 / Polaris / GCN:** a cobertura testada é apenas **RX 580 8 GB**. Em placas com menos VRAM, presets agressivos ou drivers antigos, pode ocorrer **GPU hang / tela preta**. Recomenda-se **8 GB de VRAM** e **16 GB de RAM** no mínimo; o perfil `1280x720` com FSR `ultra-performance` é o mais estável.
+> - **Limpeza de RAM:** não há garantia de ausência de stutter em todos os cenários. Se notar pausas periódicas, desative a limpeza automática nas configurações.
+> - **Versão exibida:** o número vem de `launcher/version.json`. Para builds locais sem `git`, o commit instalado é lido de `%LOCALAPPDATA%\VictoryEngineDeck\install-state.json`.
 
 ### Prévia da Interface
 
@@ -111,8 +118,8 @@ Use Windows 10 ou 11 x64, CPU com AVX2 e GPU Direct3D 12 com Shader Model 6.6 e 
 Abra o PowerShell para baixar e compilar o projeto.
 
 ```powershell
-git clone https://github.com/luiksksk/gta6-victory-rtx3060.git
-cd gta6-victory-rtx3060
+git clone https://github.com/luiksksk/public-changes-dedsec.git
+cd public-changes-dedsec
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\VIctory.ps1 -Acao Compilar
 ```
 
