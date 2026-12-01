@@ -2,6 +2,9 @@
 /*
 !/.gitattributes
 !/.gitignore
+!/.github/
+!/.github/workflows/
+!/.github/workflows/testes.yml
 !/README.md
 !/MANUAL.md
 !/docs/

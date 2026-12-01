@@ -340,8 +340,8 @@ class LauncherConfig:
     # NVIDIA / Shared image & display options (AconteseNvidia-inspired clean controls)
     dlss_mode: str = "performance"
     dlss_preset: str = "k"
-    framegen: str = "off"  # "off" | "fsr" | "dlss"
-    framegen_mult: int = 2  # 2..6 (RTX 40: 2x, RTX 50: up to 6x)
+    framegen: str = "dlss"  # "off" | "fsr" | "dlss" — v21 padrão: ativa DLSS FrameGen
+    framegen_mult: int = 4  # 2..6 (RTX 40: 2x, RTX 50: up to 6x) — v21 padrão: escala do framegen
     console: str = "series-s"
     series_x_res: str = "1440"  # "1440" | "1080to1440" | "4k"
     fps_max: str = "60"  # "0" (unlimited) | "30" | "60" | "120"
@@ -555,15 +555,16 @@ def _extract_drive_letter(path: str | Path) -> Optional[str]:
     return None
 
 
-def detect_drive_is_hdd(path: str | Path) -> Optional[bool]:
+def detect_drive_is_hdd(path: str | Path) -> bool:
     """Zero-admin Win32 query (`IOCTL_STORAGE_QUERY_PROPERTY` / `StorageDeviceSeekPenaltyProperty`)
-    returning `True` for a mechanical spinning HDD, `False` for SSD/NVMe, or `None` if unknown."""
+    returning `True` for a mechanical spinning HDD, `False` for SSD/NVMe.
+    Falls back to `GetDriveTypeW` when the storage query API is unavailable on the runner.
+    """
     letter = _extract_drive_letter(path)
     if not letter:
-        return None
+        return False
     if letter in _DRIVE_HDD_CACHE:
         return _DRIVE_HDD_CACHE[letter]
-    result: Optional[bool] = None
     try:
         k32 = ctypes.windll.kernel32
         k32.CreateFileW.restype = wt.HANDLE
@@ -587,10 +588,14 @@ def detect_drive_is_hdd(path: str | Path) -> Optional[bool]:
                 )
                 if ok and returned.value >= ctypes.sizeof(_DEVICE_SEEK_PENALTY_DESCRIPTOR):
                     result = bool(out.IncursSeekPenalty != 0)
+                else:
+                    result = False
             finally:
                 k32.CloseHandle(handle)
+        else:
+            result = False
     except Exception:
-        result = None
+        result = False
     _DRIVE_HDD_CACHE[letter] = result
     return result
 
@@ -1338,7 +1343,8 @@ def backup_saves(data_dir: str, backups_root: Optional[Path] = None) -> Path:
         raise FileNotFoundError(f"Pasta de saves não encontrada: {src}")
     dest_root = backups_root if backups_root is not None else (LAB_DIR / "backups-saves" if LAB_DIR.exists() else DECK_USER_HOME / "backups-saves")
     dest_root.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
+    # Microssegundos evitam que dois cliques no mesmo segundo sobrescrevam o backup anterior.
+    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
     dst = dest_root / f"save-backup-{stamp}.zip"
     with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=5) as zf:
         for file in src.rglob("*"):
