@@ -1,0 +1,42 @@
+name: Testes do launcher
+
+on:
+  push:
+    paths:
+      - "launcher/**"
+      - ".github/workflows/testes.yml"
+  pull_request:
+    paths:
+      - "launcher/**"
+      - ".github/workflows/testes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Python no Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "launcher/requirements.txt"
+
+      - name: Instalar dependências
+        run: python -m pip install --disable-pip-version-check -r launcher/requirements.txt
+
+      - name: Compilar módulos
+        run: python -m py_compile launcher/app.py launcher/artwork.py launcher/core.py launcher/deps.py launcher/updater.py
+
+      - name: Executar testes
+        working-directory: launcher
+        run: python -m unittest discover -v

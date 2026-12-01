@@ -1,6 +1,6 @@
 """VIctory Engine Deck — Custom Multi-GPU Carbon/Obsidian Cockpit Launcher.
 Supports:
-  1. NVIDIA RTX (v19 PGO · Native Mesh Shaders · DLSS 4 Transformer Preset K · HUD F3)
+  1. NVIDIA RTX (v20 PGO · Native Mesh Shaders · DLSS 4 Transformer Preset K · HUD F3)
   2. AMD RDNA2+ (RX 6000 / 7000 / 9000 · Native Mesh Shaders · FidelityFX FSR)
   3. AMD RX 580 / Legacy No-Mesh-Shaders (Polaris GCN / Vega / RDNA1 / GTX 10 · Compute+VS Mesh Emulation)
 Includes dedicated Shader & Pipeline warming buttons and a 40-second automatic Win32 Working Set memory cleaner."""
@@ -15,10 +15,12 @@ import sys
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 import traceback
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageTk
 
@@ -57,6 +59,8 @@ from core import (
 
 WIN_W = 1080
 WIN_H = 650
+MIN_WIN_W = 810
+MIN_WIN_H = 488
 
 C_BG = "#090C12"
 C_MODAL = "#0E1420"
@@ -95,6 +99,85 @@ def _short_path(path: str, limit: int = 40) -> str:
     return path[:15] + "..." + path[-(limit - 18):]
 
 
+@dataclass(frozen=True)
+class LayoutTransform:
+    """Escala uniforme e centralização do cockpit dentro da área redimensionada."""
+
+    scale: float
+    offset_x: float
+    offset_y: float
+
+    def point(self, x: float, y: float) -> Tuple[float, float]:
+        return (self.offset_x + x * self.scale, self.offset_y + y * self.scale)
+
+
+def calculate_layout_transform(width: int, height: int) -> LayoutTransform:
+    """Mantém a proporção 1080x650 e usa letterbox em vez de cortar ou distorcer a interface."""
+    usable_w = max(1, int(width))
+    usable_h = max(1, int(height))
+    scale = min(usable_w / WIN_W, usable_h / WIN_H)
+    return LayoutTransform(
+        scale=scale,
+        offset_x=(usable_w - WIN_W * scale) / 2.0,
+        offset_y=(usable_h - WIN_H * scale) / 2.0,
+    )
+
+
+class ResponsiveCanvas(tk.Canvas):
+    """Canvas que registra fontes/larguras de texto para acompanhar a escala da janela."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.deck_buttons: List[Any] = []
+        self._text_fonts: Dict[int, Dict[str, Any]] = {}
+        self._text_widths: Dict[int, int] = {}
+
+    def register_button(self, button: Any) -> None:
+        self.deck_buttons.append(button)
+
+    def create_text(self, *args: Any, **kwargs: Any) -> int:
+        item = super().create_text(*args, **kwargs)
+        options = dict(kwargs)
+        if args and isinstance(args[0], dict):
+            options.update(args[0])
+        if "font" in options:
+            try:
+                font = tkfont.Font(root=self, font=options["font"])
+                actual = font.actual()
+                self._text_fonts[item] = {
+                    "family": actual["family"],
+                    "size": int(actual["size"]),
+                    "weight": actual["weight"],
+                    "slant": actual["slant"],
+                    "underline": bool(actual["underline"]),
+                    "overstrike": bool(actual["overstrike"]),
+                    "font": font,
+                }
+            except Exception:
+                pass
+        if "width" in options:
+            try:
+                self._text_widths[item] = max(1, int(options["width"]))
+            except (TypeError, ValueError):
+                pass
+        return item
+
+    def set_text_scale(self, scale: float) -> None:
+        for item, meta in self._text_fonts.items():
+            try:
+                size = int(meta["size"])
+                sign = -1 if size < 0 else 1
+                meta["font"].configure(size=sign * max(1, round(abs(size) * scale)))
+                self.itemconfigure(item, font=meta["font"])
+            except (tk.TclError, ValueError):
+                continue
+        for item, width in self._text_widths.items():
+            try:
+                self.itemconfigure(item, width=max(1, round(width * scale)))
+            except tk.TclError:
+                continue
+
+
 class DeckButton:
     """Crisp 2x-supersampled Pillow button rendered directly on the cockpit Canvas."""
 
@@ -129,11 +212,17 @@ class DeckButton:
         self.command = command
         self.enabled = True
         self._hover = False
+        self.scale = 1.0
         self._img_normal: Optional[ImageTk.PhotoImage] = None
         self._img_hover: Optional[ImageTk.PhotoImage] = None
         self._img_disabled: Optional[ImageTk.PhotoImage] = None
+        self._style: Optional[Dict[str, Any]] = None
+        self._render_key: Optional[Tuple[int, int]] = None
         self.tag = f"dbtn_{id(self)}"
         self.item_id = canvas.create_image(x, y, anchor="nw", tags=(self.tag,))
+        register = getattr(canvas, "register_button", None)
+        if callable(register):
+            register(self)
         self.set_style(text, bg1, bg2, subtitle=subtitle, outline=outline, text_color=text_color, sub_color=sub_color, left_bar=left_bar, icon=icon)
         canvas.tag_bind(self.tag, "<Enter>", self._on_enter)
         canvas.tag_bind(self.tag, "<Leave>", self._on_leave)
@@ -155,24 +244,61 @@ class DeckButton:
         left_bar: Optional[Tuple[int, int, int]] = None,
         icon: Optional[str] = None,
     ) -> None:
-        self._img_normal = ImageTk.PhotoImage(
-            render_deck_button(self.w, self.h, text, bg1, bg2, self.radius, self.font_size, subtitle, outline, text_color, sub_color, left_bar, icon, self.align_left)
-        )
-        self._img_hover = ImageTk.PhotoImage(
-            render_deck_button(
-                self.w, self.h, text, self._boost(bg1, self.hover_boost), self._boost(bg2, self.hover_boost),
-                self.radius, self.font_size, subtitle, (118, 146, 188, 245) if outline else None,
-                text_color, (200, 214, 236), left_bar, icon, self.align_left,
-            )
-        )
-        self._img_disabled = ImageTk.PhotoImage(
-            render_deck_button(
-                self.w, self.h, text, (18, 23, 34), (18, 23, 34),
-                self.radius, self.font_size, subtitle, (36, 46, 64, 180),
-                (100, 114, 136), (78, 90, 110), None, icon, self.align_left,
-            )
-        )
+        self._style = {
+            "text": text, "bg1": bg1, "bg2": bg2, "subtitle": subtitle,
+            "outline": outline, "text_color": text_color, "sub_color": sub_color,
+            "left_bar": left_bar, "icon": icon,
+        }
+        self._render_images(force=True)
+
+    def set_scale(self, scale: float) -> None:
+        if abs(self.scale - scale) < 0.0001:
+            return
+        self.scale = scale
+        self._render_images()
+
+    def _render_images(self, force: bool = False) -> None:
+        if self._style is None:
+            return
+        size = (max(1, round(self.w * self.scale)), max(1, round(self.h * self.scale)))
+        if not force and size == self._render_key:
+            return
+        self._render_key = size
+        # O estado normal é sempre necessário; hover e desabilitado são gerados
+        # sob demanda para o redimensionamento não renderizar 3x cada botão.
+        self._img_normal = ImageTk.PhotoImage(self._make_variant("normal"))
+        self._img_hover = None
+        self._img_disabled = None
         self._refresh()
+
+    def _make_variant(self, kind: str) -> Image.Image:
+        assert self._style is not None and self._render_key is not None
+        st = self._style
+        size = self._render_key
+        radius = max(1, round(self.radius * self.scale))
+        font_size = max(5, round(self.font_size * self.scale))
+        if kind == "hover":
+            bg1 = self._boost(st["bg1"], self.hover_boost)
+            bg2 = self._boost(st["bg2"], self.hover_boost)
+            sub_color = (200, 214, 236)
+            outline = (118, 146, 188, 245) if st["outline"] else None
+            left_bar = st["left_bar"]
+        elif kind == "disabled":
+            bg1 = bg2 = (18, 23, 34)
+            sub_color = (78, 90, 110)
+            outline = (36, 46, 64, 180)
+            left_bar = None
+        else:
+            bg1, bg2 = st["bg1"], st["bg2"]
+            sub_color = st["sub_color"]
+            outline = st["outline"]
+            left_bar = st["left_bar"]
+        # Renderiza no tamanho final da janela; nada é ampliado depois.
+        return render_deck_button(
+            size[0], size[1], st["text"], bg1, bg2, radius, font_size,
+            st["subtitle"], outline, st["text_color"], sub_color, left_bar,
+            st["icon"], self.align_left, ui_scale=self.scale,
+        )
 
     def set_enabled(self, enabled: bool) -> None:
         self.enabled = enabled
@@ -182,7 +308,16 @@ class DeckButton:
         self.canvas.itemconfigure(self.item_id, state="normal" if visible else "hidden")
 
     def _refresh(self) -> None:
-        img = self._img_disabled if not self.enabled else (self._img_hover if self._hover else self._img_normal)
+        if not self.enabled:
+            if self._img_disabled is None:
+                self._img_disabled = ImageTk.PhotoImage(self._make_variant("disabled"))
+            img = self._img_disabled
+        elif self._hover:
+            if self._img_hover is None:
+                self._img_hover = ImageTk.PhotoImage(self._make_variant("hover"))
+            img = self._img_hover
+        else:
+            img = self._img_normal
         if img is not None:
             self.canvas.itemconfigure(self.item_id, image=img)
 
@@ -206,7 +341,8 @@ class VictoryEngineDeckApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         first_run = not CONFIG_PATH.exists()
-        self.cfg = LauncherConfig.load()
+        self.config_warnings: List[str] = []
+        self.cfg = LauncherConfig.load(report=self.config_warnings.append)
         self.hw = detect_hardware_profile()
         if first_run and "--preview" not in sys.argv:
             self.cfg.set_engine(self.hw.recommended_engine)
@@ -229,12 +365,20 @@ class VictoryEngineDeckApp:
         self.updates_win: Optional[tk.Toplevel] = None
         self.deps_win: Optional[tk.Toplevel] = None
         self.last_update_check: Optional[UpdateCheckResult] = None
-        self._backdrop_cache: Dict[str, ImageTk.PhotoImage] = {}
+        self._backdrop_cache: Dict[Tuple[str, int, int], ImageTk.PhotoImage] = {}
+        self._layout_scale = 1.0
+        self._layout_offset_x = 0.0
+        self._layout_offset_y = 0.0
+        self._resize_after: Optional[str] = None
 
         self._setup_window()
         self._build_ui()
         self._apply_hw(self.hw)
         self._log("Victory Engine Deck pronto · Multi-GPU (NVIDIA + AMD + RX 580) · Trim 40s.")
+        if self.config_warnings:
+            for warning in self.config_warnings:
+                self._log(warning)
+            self.root.after(120, self._show_config_warnings)
         self._refresh_ui()
         threading.Thread(target=self._silent_update_check, daemon=True).start()
         self._pump_ui_queue()
@@ -253,30 +397,49 @@ class VictoryEngineDeckApp:
         except Exception:
             pass
 
+    def _show_config_warnings(self) -> None:
+        if not self.config_warnings:
+            return
+        messagebox.showwarning(
+            "Configuração inválida",
+            "\n\n".join(self.config_warnings)
+            + "\n\nO arquivo original foi preservado. Abra e salve as configurações para gravar os valores padrão.",
+            parent=self.root,
+        )
+
     def _setup_window(self) -> None:
         self.root.report_callback_exception = self._report_tk_error  # type: ignore[assignment]
         self.root.title("VIctory Engine Deck · Multi-GPU (NVIDIA / AMD / RX 580)")
         self.root.configure(bg=C_BG)
-        self.root.resizable(False, False)
+        self.root.resizable(True, True)
+        self.root.minsize(MIN_WIN_W, MIN_WIN_H)
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
-        px = max(0, (sw - WIN_W) // 2)
-        py = max(0, (sh - WIN_H) // 2 - 20)
-        self.root.geometry(f"{WIN_W}x{WIN_H}+{px}+{py}")
+        win_w = min(WIN_W, max(MIN_WIN_W, sw - 64))
+        win_h = min(WIN_H, max(MIN_WIN_H, sh - 96))
+        px = max(0, (sw - win_w) // 2)
+        py = max(0, (sh - win_h) // 2 - 20)
+        self.root.geometry(f"{win_w}x{win_h}+{px}+{py}")
         self._icon_photo = ImageTk.PhotoImage(render_app_icon(64, ENGINE_META[self.cfg.engine]["accent"]))  # type: ignore[arg-type]
         self.root.iconphoto(True, self._icon_photo)
         _enable_dark_titlebar(self.root)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
-    def _backdrop_for(self, engine: str) -> ImageTk.PhotoImage:
-        if engine not in self._backdrop_cache:
+    def _backdrop_for(self, engine: str, scale: Optional[float] = None) -> ImageTk.PhotoImage:
+        current_scale = self._layout_scale if scale is None else scale
+        target = (max(1, round(WIN_W * current_scale)), max(1, round(WIN_H * current_scale)))
+        key = (engine, target[0], target[1])
+        if key not in self._backdrop_cache:
             meta = ENGINE_META[engine]
-            img = render_deck_backdrop(WIN_W, WIN_H, meta["accent"], meta["accent2"])  # type: ignore[arg-type]
-            self._backdrop_cache[engine] = ImageTk.PhotoImage(img)
-        return self._backdrop_cache[engine]
+            # Renderiza direto na resolução da janela para não ampliar o fundo 1080x650.
+            img = render_deck_backdrop(target[0], target[1], meta["accent"], meta["accent2"])  # type: ignore[arg-type]
+            if len(self._backdrop_cache) >= 8:
+                self._backdrop_cache.clear()
+            self._backdrop_cache[key] = ImageTk.PhotoImage(img)
+        return self._backdrop_cache[key]
 
     def _build_ui(self) -> None:
-        self.canvas = tk.Canvas(self.root, width=WIN_W, height=WIN_H, highlightthickness=0, bd=0, bg=C_BG)
+        self.canvas = ResponsiveCanvas(self.root, width=WIN_W, height=WIN_H, highlightthickness=0, bd=0, bg=C_BG)
         self.canvas.pack(fill="both", expand=True)
 
         self.bg_item = self.canvas.create_image(0, 0, anchor="nw", image=self._backdrop_for(self.cfg.engine))
@@ -477,6 +640,63 @@ class VictoryEngineDeckApp:
             outline=(120, 240, 200, 180),
             icon="play",
         )
+        self.canvas.set_text_scale(1.0)
+        self.canvas.bind("<Configure>", self._on_canvas_resize)
+
+    # ---- Responsive layout (uniform scale + debounce) ----
+
+    def _on_canvas_resize(self, event: tk.Event) -> None:
+        width = max(1, int(getattr(event, "width", 1)))
+        height = max(1, int(getattr(event, "height", 1)))
+        # Minimizar pode reportar 1x1; não encolhe o cockpit até o próximo restauro.
+        if width < 200 or height < 150:
+            return
+        self._pending_canvas_size = (width, height)
+        if self._resize_after is not None:
+            try:
+                self.root.after_cancel(self._resize_after)
+            except tk.TclError:
+                pass
+        self._resize_after = self.root.after(60, self._apply_pending_layout)
+
+    def _apply_pending_layout(self) -> None:
+        self._resize_after = None
+        size = getattr(self, "_pending_canvas_size", None)
+        if size:
+            self._apply_layout(size[0], size[1])
+
+    def _apply_layout(self, width: int, height: int) -> None:
+        transform = calculate_layout_transform(width, height)
+        if (
+            abs(transform.scale - self._layout_scale) < 0.0001
+            and abs(transform.offset_x - self._layout_offset_x) < 0.5
+            and abs(transform.offset_y - self._layout_offset_y) < 0.5
+        ):
+            return
+        ratio = transform.scale / self._layout_scale if self._layout_scale > 0 else 1.0
+        if abs(ratio - 1.0) > 0.0001:
+            self.canvas.scale("all", self._layout_offset_x, self._layout_offset_y, ratio, ratio)
+        self.canvas.move("all", transform.offset_x - self._layout_offset_x, transform.offset_y - self._layout_offset_y)
+        self._layout_scale = transform.scale
+        self._layout_offset_x = transform.offset_x
+        self._layout_offset_y = transform.offset_y
+        for button in self.canvas.deck_buttons:
+            button.set_scale(self._layout_scale)
+        self.canvas.set_text_scale(self._layout_scale)
+        self.canvas.itemconfigure(self.bg_item, image=self._backdrop_for(self.cfg.engine))
+
+    def _design_coords(self, *coords: float) -> Tuple[float, ...]:
+        transform = LayoutTransform(self._layout_scale, self._layout_offset_x, self._layout_offset_y)
+        mapped: List[float] = []
+        for index in range(0, len(coords) - 1, 2):
+            x, y = transform.point(coords[index], coords[index + 1])
+            mapped.extend((x, y))
+        return tuple(mapped)
+
+    def _design_point(self, x: float, y: float) -> Tuple[int, int]:
+        transform = LayoutTransform(self._layout_scale, self._layout_offset_x, self._layout_offset_y)
+        px, py = transform.point(x, y)
+        return (round(px), round(py))
 
     # ---- Hardware & Engine Switching ----
 
@@ -748,7 +968,7 @@ class VictoryEngineDeckApp:
         if not game_running and not job_running:
             st_lbl = "CACHE PRÉ-AQUECIDO" if self.cache_status.is_warm else "CACHE AGUARDANDO AQUECIMENTO"
             self.canvas.itemconfigure(self.txt_console_sub, text=st_lbl, fill=hex_col if self.cache_status.is_warm else C_AMBER)
-            self.canvas.coords(self.bar_job, 275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481)
+            self.canvas.coords(self.bar_job, *self._design_coords(275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481))
             self.canvas.itemconfigure(self.bar_job, fill=hex_col if self.cache_status.is_warm else C_AMBER)
 
     # ---- Crash-Proof 100ms UI Queue Pump & 1-Second Telemetry Loop ----
@@ -810,7 +1030,7 @@ class VictoryEngineDeckApp:
         self.canvas.itemconfigure(self.txt_mem_pct, text=f"{pct}% EM USO")
         ram_w = int(312 * max(0.0, min(1.0, pct / 100.0)))
         ram_col = C_RED if pct >= 88 else (C_AMBER if pct >= 76 else C_CYAN)
-        self.canvas.coords(self.bar_ram, 729, 145, 729 + ram_w, 153)
+        self.canvas.coords(self.bar_ram, *self._design_coords(729, 145, 729 + ram_w, 153))
         self.canvas.itemconfigure(self.bar_ram, fill=ram_col)
         self.canvas.itemconfigure(self.txt_mem_stats, text=f"Limpezas: {self.trim_count} · Liberado: +{self.trim_freed_total_gib:.1f} GiB")
 
@@ -845,12 +1065,12 @@ class VictoryEngineDeckApp:
             if p.total > 0:
                 pct_j = int(round((p.fraction or 0.0) * 100))
                 self.canvas.itemconfigure(self.txt_console_sub, text=f"{p.stage} · {p.count}/{p.total} ({pct_j}%)", fill=C_AMBER)
-                self.canvas.coords(self.bar_job, 275, 473, 275 + int(480 * (p.fraction or 0.0)), 481)
+                self.canvas.coords(self.bar_job, *self._design_coords(275, 473, 275 + int(480 * (p.fraction or 0.0)), 481))
             else:
                 pulse = (int(time.monotonic() * 4) % 10) / 10.0
                 self.canvas.itemconfigure(self.txt_console_sub, text=f"{p.stage} · {p.count} ({p.elapsed_s}s)", fill=C_AMBER)
                 sx = 275 + int(340 * pulse)
-                self.canvas.coords(self.bar_job, sx, 473, sx + 140, 481)
+                self.canvas.coords(self.bar_job, *self._design_coords(sx, 473, sx + 140, 481))
             self.canvas.itemconfigure(self.bar_job, fill=C_AMBER)
         elif game_running and self.game_proc is not None:
             self.canvas.itemconfigure(self.txt_console_title, text="TELEMETRIA DO PROCESSO DO JOGO")
@@ -858,13 +1078,13 @@ class VictoryEngineDeckApp:
             sub = f"WS {pram[0]:.1f} GiB · CMT {pram[1]:.1f} GiB · Trim em {remaining}s" if pram else f"PID {self.game_proc.pid} ativo"
             self.canvas.itemconfigure(self.txt_console_sub, text=sub, fill=hex_col)
             frac = 1.0 - (remaining / max(1, interval)) if self.cfg.mem_clean_enabled else 0.0
-            self.canvas.coords(self.bar_job, 275, 473, 275 + int(480 * max(0.0, min(1.0, frac))), 481)
+            self.canvas.coords(self.bar_job, *self._design_coords(275, 473, 275 + int(480 * max(0.0, min(1.0, frac))), 481))
             self.canvas.itemconfigure(self.bar_job, fill=hex_col)
         else:
             self.canvas.itemconfigure(self.txt_console_title, text="CONSOLE DE TELEMETRIA AO VIVO")
             st_lbl = "CACHE PRÉ-AQUECIDO" if self.cache_status.is_warm else "CACHE AGUARDANDO AQUECIMENTO"
             self.canvas.itemconfigure(self.txt_console_sub, text=st_lbl, fill=hex_col if self.cache_status.is_warm else C_AMBER)
-            self.canvas.coords(self.bar_job, 275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481)
+            self.canvas.coords(self.bar_job, *self._design_coords(275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481))
             self.canvas.itemconfigure(self.bar_job, fill=hex_col if self.cache_status.is_warm else C_AMBER)
 
     def _extract_crash_hint(self) -> str:
@@ -910,7 +1130,7 @@ class VictoryEngineDeckApp:
         elif u32 in (0x887A0005, 0x887A0006, 0x887A0007):
             cause = (
                 f"Código {rc} (0x{u32:08X} — DXGI_ERROR_DEVICE_REMOVED / GPU perdida no relay).\n\n"
-                "• O launcher v2.4.0 já aplica a correção contra o travamento RTX 40/50 (shader 4fb416369fc50b6e + VICTORY_DYNAMIC_SLOTS=262144).\n"
+                f"• O launcher v{LocalVersion.load().version} já aplica a correção contra o travamento RTX 40/50 (shader 4fb416369fc50b6e + VICTORY_DYNAMIC_SLOTS=262144).\n"
                 "• Se o erro voltar durante gameplay (especialmente com DLSS MFG 4x–6x em placa de 12 GB como RTX 5070):\n"
                 "  1) Em CONFIGURAÇÕES → Aba 4 (MOTOR), mude 'Relay (Velocidade)' de 2 para 1.\n"
                 "  2) Em CONFIGURAÇÕES → Aba 1 (IMAGEM), teste DLSS FG 2x ou 3x (ou 'VRAM para Texturas' em 70%)."
@@ -1209,7 +1429,16 @@ class VictoryEngineDeckApp:
         menu.add_command(label="Pasta do Jogo (GTA VI)", command=lambda: self._open_folder_safe(self.cfg.game_dir))
         menu.add_command(label=f"Pasta do Cache ({ENGINE_META[self.cfg.engine]['name']})", command=lambda: self._open_folder_safe(self.cfg.active_cache_dir(), create_if_missing=True))
         menu.add_command(label="Pasta de Saves (perfil)", command=lambda: self._open_folder_safe(self.cfg.data_dir, create_if_missing=True))
-        menu.tk_popup(self.root.winfo_rootx() + 240, self.root.winfo_rooty() + 545)
+        popup_x, popup_y = self._design_point(240, 588)
+        menu.tk_popup(self.root.winfo_rootx() + popup_x, self.root.winfo_rooty() + popup_y)
+
+    def _center_modal(self, width: int, height: int, min_y: int = 8) -> str:
+        """Centraliza modais na janela atual, mesmo depois de o usuário redimensioná-la."""
+        root_w = max(1, self.root.winfo_width())
+        root_h = max(1, self.root.winfo_height())
+        px = self.root.winfo_x() + (root_w - width) // 2
+        py = max(min_y, self.root.winfo_y() + (root_h - height) // 2)
+        return f"{width}x{height}+{max(0, px)}+{py}"
 
     # ---- 4-Tab Engine-Aware Settings Modal (AconteseNvidia-inspired simple controls) ----
 
@@ -1227,10 +1456,7 @@ class VictoryEngineDeckApp:
         win.title(f"Configurações · {meta['name']}")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 720, 742
-        px = self.root.winfo_x() + (WIN_W - mw) // 2
-        py = max(8, self.root.winfo_y() + (WIN_H - mh) // 2)
-        win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
+        win.geometry(self._center_modal(720, 742))
         win.transient(self.root)
         win.grab_set()
         _enable_dark_titlebar(win)
@@ -1766,10 +1992,7 @@ class VictoryEngineDeckApp:
         win.title("Atualizações via GitHub · VIctory Engine Deck")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 660, 485
-        px = self.root.winfo_x() + (WIN_W - mw) // 2
-        py = max(12, self.root.winfo_y() + (WIN_H - mh) // 2)
-        win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
+        win.geometry(self._center_modal(660, 485, min_y=12))
         win.transient(self.root)
         win.grab_set()
         _enable_dark_titlebar(win)
@@ -1808,7 +2031,7 @@ class VictoryEngineDeckApp:
         # Optional GitHub Token (for private repos before turning public)
         tok_row = tk.Frame(outer, bg=C_MODAL)
         tok_row.pack(fill="x", pady=(10, 6))
-        tk.Label(tok_row, text="Token GitHub (opcional, só se o repo estiver privado):", bg=C_MODAL, fg=C_MUTED, font=("Segoe UI", 8)).pack(side="left")
+        tk.Label(tok_row, text="Token GitHub (opcional; use VICTORY_GITHUB_TOKEN para persistir):", bg=C_MODAL, fg=C_MUTED, font=("Segoe UI", 8)).pack(side="left")
         tok_var = tk.StringVar(value=self.cfg.github_token)
         tk.Entry(tok_row, textvariable=tok_var, show="*", width=26, bg="#162033", fg=C_TEXT, insertbackground=C_TEXT, relief="flat", font=("Consolas", 8)).pack(side="right")
 
@@ -1951,10 +2174,7 @@ class VictoryEngineDeckApp:
         win.title("Gerenciador de Dependências · VIctory Engine Deck")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 680, 622
-        px = self.root.winfo_x() + (WIN_W - mw) // 2
-        py = max(12, self.root.winfo_y() + (WIN_H - mh) // 2)
-        win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
+        win.geometry(self._center_modal(680, 622, min_y=12))
         win.transient(self.root)
         win.grab_set()
         _enable_dark_titlebar(win)

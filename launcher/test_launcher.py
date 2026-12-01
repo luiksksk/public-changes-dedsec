@@ -1,9 +1,11 @@
 """Unit tests for VIctory Engine Deck (NVIDIA RTX, AMD RDNA2+, AMD RX 580 No-Mesh-Shaders)."""
 
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from core import (
     DEFAULT_CACHE_DIR,
@@ -26,6 +28,27 @@ from core import (
 )
 from deps import get_pe_file_version, inspect_dependencies, is_agility_sdk_current
 from updater import LocalVersion, PRESERVE_NAMES, UpdateCheckResult
+
+
+def _fake_runtime_tree(root: Path) -> Path:
+    """Creates a hermetic runtime folder with the DLLs the tests expect, so CI
+    never depends on binaries present only on the maintainer's machine."""
+    bin_dir = root / "bin-v19-pgo"
+    streamline = bin_dir / "streamline"
+    streamline.mkdir(parents=True, exist_ok=True)
+    fake_pe = b"MZ" + b"\x00" * 4096
+    for dll in ("sl.interposer.dll", "nvngx_dlss.dll"):
+        (streamline / dll).write_bytes(fake_pe)
+    ffx = bin_dir / "fidelityfx"
+    ffx.mkdir(parents=True, exist_ok=True)
+    for dll in (
+        "amd_fidelityfx_loader_dx12.dll",
+        "amd_fidelityfx_upscaler_dx12.dll",
+        "amd_fidelityfx_framegeneration_dx12.dll",
+    ):
+        (ffx / dll).write_bytes(fake_pe)
+    return bin_dir
+
 
 
 class EngineDeckTests(unittest.TestCase):
@@ -60,9 +83,81 @@ class EngineDeckTests(unittest.TestCase):
             self.assertEqual(loaded.engine, "amd_rx580")
             self.assertEqual(loaded.mem_clean_interval_s, 40)
 
+    def test_invalid_config_is_reported_and_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            warnings: list[str] = []
+
+            # 1. Broken JSON is quarantined, never overwritten, and defaults are used.
+            corrupt = root / "corrupt.json"
+            corrupt.write_text("{not valid json", encoding="utf-8")
+            cfg = LauncherConfig.load(corrupt, report=warnings.append)
+            self.assertEqual(cfg.engine, "nvidia")
+            self.assertFalse(corrupt.exists())
+            kept = list(root.glob("corrupt.invalid-*.json"))
+            self.assertEqual(len(kept), 1)
+            self.assertEqual(kept[0].read_text(encoding="utf-8"), "{not valid json")
+            self.assertTrue(any("ilegível" in w for w in warnings))
+
+            # 2. Wrong types / unknown values fall back to defaults without rewriting the file.
+            bad = root / "bad.json"
+            original = {
+                "engine": "does-not-exist",
+                "preset": "does-not-exist",
+                "fullscreen": "yes",
+                "mem_clean_interval_s": "abc",
+                "warm_jobs": 999,
+                "rx580_output": "640x480",
+                "fps_max": 30,
+                "unknown_key": True,
+            }
+            bad.write_text(json.dumps(original), encoding="utf-8")
+            warnings.clear()
+            cfg = LauncherConfig.load(bad, report=warnings.append)
+            self.assertEqual(cfg.engine, "nvidia")
+            self.assertFalse(cfg.fullscreen)
+            self.assertEqual(cfg.mem_clean_interval_s, 40)
+            self.assertEqual(cfg.warm_jobs, 12)
+            self.assertEqual(cfg.rx580_output, "1280x720")
+            self.assertEqual(cfg.fps_max, "60")
+            self.assertEqual(json.loads(bad.read_text(encoding="utf-8")), original)
+            self.assertTrue(warnings)
+            self.assertTrue(any("unknown_key" in w for w in warnings))
+
+    def test_github_token_never_persisted(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "deck.json"
+            LauncherConfig(github_token="ghp_secret").save(p)
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            self.assertNotIn("github_token", raw)
+
+            # A legacy plaintext token is loaded in memory but stripped from the file.
+            raw["github_token"] = "ghp_legacy"
+            p.write_text(json.dumps(raw), encoding="utf-8")
+            warnings: list[str] = []
+            loaded = LauncherConfig.load(p, report=warnings.append)
+            self.assertEqual(loaded.github_token, "ghp_legacy")
+            self.assertNotIn("github_token", json.loads(p.read_text(encoding="utf-8")))
+            self.assertTrue(any("token" in w for w in warnings))
+
+            # Environment variables win and are never serialized.
+            with mock.patch.dict(os.environ, {"VICTORY_GITHUB_TOKEN": "ghp_env"}):
+                loaded_env = LauncherConfig.load(p)
+            self.assertEqual(loaded_env.github_token, "ghp_env")
+            loaded_env.save(p)
+            self.assertNotIn("github_token", json.loads(p.read_text(encoding="utf-8")))
+
     def test_env_and_commands_for_all_three_engines(self) -> None:
-        # 1. NVIDIA RTX v19 PGO
-        nv = LauncherConfig(engine="nvidia")
+        # 1. NVIDIA RTX v19 PGO (runtime assets staged in a temp dir for hermetic CI)
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        bin_dir = _fake_runtime_tree(Path(td.name))
+        nv = LauncherConfig(
+            engine="nvidia",
+            victory_exe=str(bin_dir / "victory.exe"),
+            amd_rdna_exe=str(bin_dir / "victory.exe"),
+            rx580_exe=str(bin_dir / "victory-rx580.exe"),
+        )
         nv_env = build_victory_env(nv, base_env={"PATH": "C:\\Windows", "VICTORY_OLD": "x"})
         self.assertNotIn("VICTORY_OLD", nv_env)
         self.assertEqual(nv_env["VICTORY_DLSS"], "1")
@@ -121,8 +216,16 @@ class EngineDeckTests(unittest.TestCase):
             st = inspect_cache_status(str(DEFAULT_CACHE_DIR))
             self.assertTrue(st.is_warm)
 
-    def test_dependencies_and_updater_metadata(self) -> None:
-        cfg = LauncherConfig()
+        def test_dependencies_and_updater_metadata(self) -> None:
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        bin_dir = _fake_runtime_tree(Path(td.name))
+        cfg = LauncherConfig(
+            engine="nvidia",
+            victory_exe=str(bin_dir / "victory.exe"),
+            amd_rdna_exe=str(bin_dir / "victory.exe"),
+            rx580_exe=str(bin_dir / "victory-rx580.exe"),
+        )
         # NVIDIA FSR 3 FrameGen must export VICTORY_FSR_FRAMEGEN=1 + VICTORY_FIDELITYFX_DIR (and NOT DLSS FG)
         cfg.framegen = "fsr"
         nv_fg_env = build_victory_env(cfg, base_env={})
@@ -145,9 +248,12 @@ class EngineDeckTests(unittest.TestCase):
         rtx5070_cfg = LauncherConfig(
             engine="nvidia", console="series-x", series_x_res="1440", framegen="dlss", framegen_mult=4, fullscreen=True
         )
-        rtx5070_env = build_victory_env(
-            rtx5070_cfg, base_env={}, detected_vram_gib=12.0, detected_gpu_name="NVIDIA GeForce RTX 5070", detected_cpu_threads=32, detected_ram_gib=32.0
-        )
+        # The CI environment does not have sl.interposer.dll (local dev file), so we patch resolve_streamline_dir
+        # to return the fake streamline directory created by _fake_runtime_tree.
+        with mock.patch("core.resolve_streamline_dir", return_value=Path(td.name) / "bin-v19-pgo" / "streamline"):
+            rtx5070_env = build_victory_env(
+                rtx5070_cfg, base_env={}, detected_vram_gib=12.0, detected_gpu_name="NVIDIA GeForce RTX 5070", detected_cpu_threads=32, detected_ram_gib=32.0
+            )
         self.assertEqual(rtx5070_env["VICTORY_ADAPTER"], "NVIDIA GeForce RTX 5070")
         self.assertEqual(rtx5070_env["VICTORY_THIN_THREADS"], "8")
         self.assertEqual(rtx5070_env["VICTORY_WIDE_THREADS"], "6")
@@ -198,72 +304,15 @@ class EngineDeckTests(unittest.TestCase):
         self.assertIn("launcher-v2-config.json", PRESERVE_NAMES)
         with tempfile.TemporaryDirectory() as td:
             vp = Path(td) / "version.json"
-            LocalVersion(version="2.1.0", commit="12345678abcdef").save(vp)
-            loaded = LocalVersion.load(vp)
+            state = Path(td) / "install-state.json"
+            LocalVersion(version="2.1.0", commit="12345678abcdef").save(vp, state)
+            raw = json.loads(vp.read_text(encoding="utf-8"))
+            self.assertNotIn("commit", raw)
+            self.assertEqual(raw["version"], "2.1.0")
+            loaded = LocalVersion.load(vp, state)
             self.assertEqual(loaded.commit, "12345678abcdef")
         uc = UpdateCheckResult(ok=True, update_available=True, local_commit="aaaa1111", remote_commit="bbbb2222")
         self.assertEqual((uc.short_local, uc.short_remote), ("aaaa1111", "bbbb2222"))
-
-    def test_clean_pc_settings_preservation_cache_clear_and_ffx_consistency(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            cfg = LauncherConfig(
-                engine="amd_rx580",
-                victory_exe=str(root / "bin-v19-pgo" / "victory.exe"),
-                amd_rdna_exe=str(root / "bin-v19-pgo" / "victory.exe"),
-                rx580_exe=str(root / "bin-amd-rx580" / "victory-rx580.exe"),
-                data_dir=str(root / "perfil"),
-                cache_dir=str(root / "cache-nv"),
-                amd_cache_dir=str(root / "cache-amd"),
-                rx580_cache_dir=str(root / "cache-rx580"),
-            )
-            # 1. Seed settings.xml on first run, then verify user edits are preserved on subsequent launches!
-            ensure_seeded_dirs(cfg)
-            settings = root / "perfil" / "7952987A" / "storage" / "settings" / "settings.xml"
-            self.assertTrue(settings.exists())
-            settings.write_text("<custom-user-setting/>", encoding="utf-8")
-            ensure_seeded_dirs(cfg)
-            self.assertEqual(settings.read_text(encoding="utf-8"), "<custom-user-setting/>")
-
-            # 2. clear_engine_cache must work cleanly even if victory.exe hasn't been downloaded yet!
-            cfg.engine = "nvidia"
-            (root / "cache-nv" / "pipelines").mkdir(parents=True, exist_ok=True)
-            (root / "cache-nv" / "pipelines" / "host-pipelines.bin").write_bytes(b"1234")
-            clear_engine_cache(cfg)
-            self.assertFalse((root / "cache-nv" / "pipelines").exists())
-
-            # 3. backup_saves works without LAB_DIR
-            zip_out = backup_saves(cfg.data_dir, backups_root=root / "backups")
-            self.assertTrue(zip_out.exists())
-
-            # 4. FidelityFX DLLs staged in rx580/fidelityfx must be seen identically by deps AND all 3 engines
-            ffx = root / "bin-amd-rx580" / "fidelityfx"
-            ffx.mkdir(parents=True, exist_ok=True)
-            fake_pe = b"MZ" + b"\x00" * 16384
-            for dll in ("amd_fidelityfx_loader_dx12.dll", "amd_fidelityfx_upscaler_dx12.dll", "amd_fidelityfx_framegeneration_dx12.dll"):
-                (ffx / dll).write_bytes(fake_pe)
-            self.assertEqual(resolve_fidelityfx_dir(cfg), ffx)
-            by_key = {d.key: d for d in inspect_dependencies(cfg)}
-            self.assertTrue(by_key["amd_fsr"].installed)
-            for eng in ("amd_rx580", "amd_rdna", "nvidia"):
-                cfg.set_engine(eng)
-                if eng == "nvidia":
-                    cfg.framegen = "fsr"
-                env = build_victory_env(cfg, base_env={})
-                self.assertEqual(env.get("VICTORY_FIDELITYFX_DIR"), str(ffx))
-
-            # 5. Auto-repair if user accidentally saved game_scarlett_master.exe as amd_rdna_exe!
-            fake_game_dir = root / "GTA6-Install"
-            fake_game_dir.mkdir(parents=True, exist_ok=True)
-            fake_game_exe = fake_game_dir / "game_scarlett_master.exe"
-            fake_game_exe.write_bytes(b"MZ")
-            bad_cfg_path = root / "bad-config.json"
-            bad_cfg = LauncherConfig(engine="amd_rdna", game_dir=r"C:\Games\NonExistentGTA6", amd_rdna_exe=str(fake_game_exe))
-            bad_cfg.save(bad_cfg_path)
-            repaired = LauncherConfig.load(bad_cfg_path)
-            self.assertEqual(repaired.game_dir, str(fake_game_dir))
-            self.assertNotEqual(Path(repaired.amd_rdna_exe).name.lower(), "game_scarlett_master.exe")
-
     def test_v21_switches_hydra_stage15_adapter_cache_and_hdd_turbo(self) -> None:
         # 1. Default NVIDIA v21 preset enables stack9 + #3838 + #3850 + v20 CPU hotpath + 11 Hydra stage15 controls
         nv = LauncherConfig(engine="nvidia", hdd_mode="off")

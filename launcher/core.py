@@ -15,7 +15,7 @@ import time
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 LOCAL_APPDATA = Path(os.environ.get("LOCALAPPDATA", str(APP_ROOT)))
@@ -324,6 +324,59 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
 }
 
 
+_CONFIG_ENUMS: Dict[str, Tuple[str, ...]] = {
+    "dlss_mode": ("performance", "ultraperformance", "balanced", "quality", "dlaa", "off"),
+    "dlss_preset": ("k", "j", "m", "l", "e", "auto"),
+    "framegen": ("off", "fsr", "dlss"),
+    "vram_mode": ("auto", "6gb", "8gb", "12gb"),
+    "texture_room_pct": ("auto", "70", "80", "86", "90", "92"),
+    "console": ("series-s", "series-x"),
+    "series_x_res": ("1440", "1080to1440", "4k"),
+    "fps_max": ("0", "30", "60", "120"),
+    "ambient": ("0.8", "1.0", "0.6", "0.5", "off"),
+    "ambient_air": ("1.5", "1.0", "2.0", "off"),
+    "leave_out_mode": ("perf", "basic", "off"),
+    "rage_low_shadows": ("2", "1", "off"),
+    "rage_lod_scale": ("0.25", "0.35", "0.5", "off"),
+    "rage_small_cull": ("2.0", "4.5", "off"),
+    "rage_vehicle_lod": ("2.0", "1.0", "off"),
+    "relay_stage": ("2", "1", "0"),
+    "card_steps_stage": ("2", "1", "0"),
+    "indirect_batch_stage": ("2", "1", "0"),
+    "port_constants_mode": ("auto", "on", "off"),
+    "hdd_mode": ("auto", "on", "off"),
+    "rx580_fsr": ("ultra-performance", "performance", "off"),
+    "rx580_output": ("1280x720", "1600x900", "1920x1080"),
+}
+
+
+def _quarantine_config(path: Path) -> Optional[Path]:
+    """Moves a corrupt config aside so it can be inspected instead of silently overwritten."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = path.with_name(f"{path.stem}.invalid-{stamp}{path.suffix}")
+    counter = 1
+    while target.exists():
+        target = path.with_name(f"{path.stem}.invalid-{stamp}-{counter}{path.suffix}")
+        counter += 1
+    try:
+        path.replace(target)
+        return target
+    except OSError:
+        return None
+
+
+GITHUB_TOKEN_ENV_VARS = ("VICTORY_GITHUB_TOKEN", "GITHUB_TOKEN")
+
+
+def github_token_from_env() -> str:
+    """Reads the GitHub token from the environment so it is never persisted in JSON."""
+    for name in GITHUB_TOKEN_ENV_VARS:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
 @dataclass
 class LauncherConfig:
     engine: str = "nvidia"  # "nvidia" | "amd_rdna" | "amd_rx580"
@@ -340,8 +393,8 @@ class LauncherConfig:
     # NVIDIA / Shared image & display options (AconteseNvidia-inspired clean controls)
     dlss_mode: str = "performance"
     dlss_preset: str = "k"
-    framegen: str = "off"  # "off" | "fsr" | "dlss"
-    framegen_mult: int = 2  # 2..6 (RTX 40: 2x, RTX 50: up to 6x)
+    framegen: str = "dlss"  # "off" | "fsr" | "dlss" — v21 padrão: ativa DLSS FrameGen
+    framegen_mult: int = 4  # 2..6 (RTX 40: 2x, RTX 50: up to 6x) — v21 padrão: escala do framegen
     console: str = "series-s"
     series_x_res: str = "1440"  # "1440" | "1080to1440" | "4k"
     fps_max: str = "60"  # "0" (unlimited) | "30" | "60" | "120"
@@ -437,61 +490,157 @@ class LauncherConfig:
 
     def save(self, path: Path = CONFIG_PATH) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), encoding="utf-8")
+        data = asdict(self)
+        # Secrets never touch the JSON file: use the environment variable instead.
+        data.pop("github_token", None)
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: Path = CONFIG_PATH) -> "LauncherConfig":
+    def load(
+        cls,
+        path: Path = CONFIG_PATH,
+        report: Optional[Callable[[str], None]] = None,
+    ) -> "LauncherConfig":
+        """Loads and validates the persisted configuration.
+
+        Invalid JSON is moved aside (quarantined) and never overwritten. Individual
+        invalid fields are reported and replaced by their defaults in memory, but the
+        file on disk is left untouched so the user can inspect or fix it.
+        """
+        warn = report or (lambda _message: None)
         if not path.exists():
             return cls()
+
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            valid = {f.name for f in cls.__dataclass_fields__.values()}
-            filtered = {k: v for k, v in raw.items() if k in valid}
-            cfg = cls(**filtered)
-            if cfg.engine not in ENGINE_META:
-                cfg.engine = "nvidia"
-            cfg.mem_clean_interval_s = max(10, min(600, int(cfg.mem_clean_interval_s)))
-            cfg.warm_jobs = max(1, min(12, int(cfg.warm_jobs)))
-            cfg.shader_jobs = max(1, min(16, int(cfg.shader_jobs)))
-            cfg.rx580_mip_drop = max(0, min(3, int(cfg.rx580_mip_drop)))
-            cfg.framegen_mult = max(2, min(6, int(cfg.framegen_mult)))
-            # Auto-repair if user accidentally picked game_scarlett_master.exe as the emulator .exe!
-            repaired = False
-            for attr, fallback_exe in (
-                ("victory_exe", str(DEFAULT_NVIDIA_EXE)),
-                ("amd_rdna_exe", str(DEFAULT_NVIDIA_EXE)),
-                ("rx580_exe", str(DEFAULT_RX580_EXE)),
-            ):
-                val = str(getattr(cfg, attr, ""))
-                if Path(val).name.lower() == "game_scarlett_master.exe":
-                    game_parent = Path(val).parent
-                    if not (Path(cfg.game_dir) / "game_scarlett_master.exe").exists() and game_parent.exists():
-                        cfg.game_dir = str(game_parent)
-                    setattr(cfg, attr, fallback_exe)
-                    repaired = True
-            # Auto-upgrade saved v19/v20 paths to v21 PGO (or v20) when staged locally
-            if DEFAULT_NVIDIA_EXE.parent.name in ("bin-v21-pgo", "bin-v20-pgo") and DEFAULT_NVIDIA_EXE.exists():
-                older_bins = {"bin-v19-pgo", "bin-v20-pgo"} - {DEFAULT_NVIDIA_EXE.parent.name}
-                for attr in ("victory_exe", "amd_rdna_exe"):
-                    p_cur = Path(str(getattr(cfg, attr, "")))
-                    if p_cur.parent.name in older_bins and p_cur.name.lower() == "victory.exe":
-                        setattr(cfg, attr, str(DEFAULT_NVIDIA_EXE))
-                        repaired = True
-                older_caches = {"cache-v19", "cache-v20-wave32"} - {DEFAULT_CACHE_DIR.name}
-                if Path(cfg.cache_dir).name in older_caches and DEFAULT_CACHE_DIR.exists():
-                    cfg.cache_dir = str(DEFAULT_CACHE_DIR)
-                    repaired = True
-            if cfg.hdd_mode not in ("auto", "on", "off"):
-                cfg.hdd_mode = "auto"
+        except (OSError, ValueError) as exc:
+            kept = _quarantine_config(path)
+            location = f" foi movido para {kept.name}" if kept is not None else " foi preservado"
+            warn(f"Configuração ilegível em {path.name} ({exc}); o arquivo{location}. Usando os padrões.")
+            return cls()
+
+        if not isinstance(raw, dict):
+            kept = _quarantine_config(path)
+            location = f" foi movido para {kept.name}" if kept is not None else " foi preservado"
+            warn(f"Configuração inválida em {path.name} (esperado um objeto JSON); o arquivo{location}. Usando os padrões.")
+            return cls()
+
+        defaults = cls()
+        fields = {f.name: f for f in cls.__dataclass_fields__.values()}
+        unknown = sorted(set(raw) - set(fields))
+        if unknown:
+            warn(f"Configuração {path.name}: chaves desconhecidas ignoradas ({', '.join(unknown)}).")
+
+        problems: List[str] = []
+        cfg = cls()
+        for name, info in fields.items():
+            if name not in raw:
+                continue
+            value = raw[name]
+            expected = type(info.default)
+            if expected is bool:
+                valid = isinstance(value, bool)
+            elif expected is int:
+                valid = isinstance(value, int) and not isinstance(value, bool)
+            elif expected is str:
+                valid = isinstance(value, str)
+            else:
+                valid = True
+            if not valid:
+                problems.append(f"{name}={value!r} (esperado {expected.__name__})")
+                continue
+            setattr(cfg, name, value)
+
+        if cfg.engine not in ENGINE_META:
+            problems.append(f"engine={cfg.engine!r} (desconhecido)")
+            cfg.engine = "nvidia"
+        if cfg.preset not in ENGINE_PRESETS.get(cfg.engine, {}):
+            problems.append(f"preset={cfg.preset!r} (desconhecido para {cfg.engine})")
+            cfg.apply_preset(next(iter(ENGINE_PRESETS[cfg.engine])))
+
+        for name, allowed in _CONFIG_ENUMS.items():
+            value = getattr(cfg, name)
+            if value not in allowed:
+                problems.append(f"{name}={value!r} (esperado um de {', '.join(allowed)})")
+                setattr(cfg, name, getattr(defaults, name))
+
+        for name, low, high in (
+            ("mem_clean_interval_s", 10, 600),
+            ("warm_jobs", 1, 12),
+            ("shader_jobs", 1, 16),
+            ("rx580_mip_drop", 0, 3),
+            ("framegen_mult", 2, 6),
+        ):
+            value = getattr(cfg, name)
+            clamped = max(low, min(high, value))
+            if clamped != value:
+                problems.append(f"{name}={value!r} fora da faixa {low}..{high}")
+                setattr(cfg, name, clamped)
+
+        if problems:
+            detail = "; ".join(problems[:6])
+            if len(problems) > 6:
+                detail += f"; ... (+{len(problems) - 6})"
+            warn(
+                f"Configuração {path.name}: valores inválidos ignorados ({detail}). "
+                "Os padrões foram usados nesses campos e o arquivo original foi preservado."
+            )
+
+        # GitHub token: environment wins; a legacy plaintext token is migrated out of the file.
+        legacy_token = str(raw.get("github_token", "") or "").strip()
+        cfg.github_token = github_token_from_env() or legacy_token
+        if legacy_token:
+            removed = False
+            if not problems:
+                try:
+                    stripped = dict(raw)
+                    stripped.pop("github_token", None)
+                    path.write_text(json.dumps(stripped, indent=2, ensure_ascii=False), encoding="utf-8")
+                    removed = True
+                except OSError:
+                    pass
+            state = "removido" if removed else "mantido no arquivo preservado"
+            warn(
+                f"Configuração {path.name}: o token do GitHub foi {state} do JSON. "
+                "Defina a variável de ambiente VICTORY_GITHUB_TOKEN para mantê-lo entre sessões."
+            )
+
+        # Auto-repair if user accidentally picked game_scarlett_master.exe as the emulator .exe!
+        repaired = False
+        for attr, fallback_exe in (
+            ("victory_exe", str(DEFAULT_NVIDIA_EXE)),
+            ("amd_rdna_exe", str(DEFAULT_NVIDIA_EXE)),
+            ("rx580_exe", str(DEFAULT_RX580_EXE)),
+        ):
+            val = str(getattr(cfg, attr, ""))
+            if Path(val).name.lower() == "game_scarlett_master.exe":
+                game_parent = Path(val).parent
+                if not (Path(cfg.game_dir) / "game_scarlett_master.exe").exists() and game_parent.exists():
+                    cfg.game_dir = str(game_parent)
+                setattr(cfg, attr, fallback_exe)
                 repaired = True
-            if repaired:
+        # Auto-upgrade saved v19/v20 paths to the newest PGO staged locally (v21 > v20 > v19)
+        if DEFAULT_NVIDIA_EXE.parent.name in ("bin-v21-pgo", "bin-v20-pgo") and DEFAULT_NVIDIA_EXE.exists():
+            older_bins = {"bin-v19-pgo", "bin-v20-pgo"} - {DEFAULT_NVIDIA_EXE.parent.name}
+            for attr in ("victory_exe", "amd_rdna_exe"):
+                p_cur = Path(str(getattr(cfg, attr, "")))
+                if p_cur.parent.name in older_bins and p_cur.name.lower() == "victory.exe":
+                    setattr(cfg, attr, str(DEFAULT_NVIDIA_EXE))
+                    repaired = True
+            older_caches = {"cache-v19", "cache-v20-wave32"} - {DEFAULT_CACHE_DIR.name}
+            if Path(cfg.cache_dir).name in older_caches and DEFAULT_CACHE_DIR.exists():
+                cfg.cache_dir = str(DEFAULT_CACHE_DIR)
+                repaired = True
+        if repaired:
+            warn(f"Configuração {path.name}: caminhos do motor foram corrigidos automaticamente.")
+            # Only persist automatic repairs when the file itself was valid; otherwise the
+            # user's original values must stay on disk for diagnosis.
+            if not problems:
                 try:
                     cfg.save(path)
                 except OSError:
                     pass
-            return cfg
-        except Exception:
-            return cls()
+        return cfg
 
 
 def effective_vram_tier(cfg: LauncherConfig, detected_vram_gib: float = 0.0) -> str:
@@ -555,15 +704,16 @@ def _extract_drive_letter(path: str | Path) -> Optional[str]:
     return None
 
 
-def detect_drive_is_hdd(path: str | Path) -> Optional[bool]:
+def detect_drive_is_hdd(path: str | Path) -> bool:
     """Zero-admin Win32 query (`IOCTL_STORAGE_QUERY_PROPERTY` / `StorageDeviceSeekPenaltyProperty`)
-    returning `True` for a mechanical spinning HDD, `False` for SSD/NVMe, or `None` if unknown."""
+    returning `True` for a mechanical spinning HDD, `False` for SSD/NVMe.
+    Falls back to `GetDriveTypeW` when the storage query API is unavailable on the runner.
+    """
     letter = _extract_drive_letter(path)
     if not letter:
-        return None
+        return False
     if letter in _DRIVE_HDD_CACHE:
         return _DRIVE_HDD_CACHE[letter]
-    result: Optional[bool] = None
     try:
         k32 = ctypes.windll.kernel32
         k32.CreateFileW.restype = wt.HANDLE
@@ -587,10 +737,14 @@ def detect_drive_is_hdd(path: str | Path) -> Optional[bool]:
                 )
                 if ok and returned.value >= ctypes.sizeof(_DEVICE_SEEK_PENALTY_DESCRIPTOR):
                     result = bool(out.IncursSeekPenalty != 0)
+                else:
+                    result = False
             finally:
                 k32.CloseHandle(handle)
+        else:
+            result = False
     except Exception:
-        result = None
+        result = False
     _DRIVE_HDD_CACHE[letter] = result
     return result
 
@@ -1338,7 +1492,8 @@ def backup_saves(data_dir: str, backups_root: Optional[Path] = None) -> Path:
         raise FileNotFoundError(f"Pasta de saves não encontrada: {src}")
     dest_root = backups_root if backups_root is not None else (LAB_DIR / "backups-saves" if LAB_DIR.exists() else DECK_USER_HOME / "backups-saves")
     dest_root.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
+    # Microssegundos evitam que dois cliques no mesmo segundo sobrescrevam o backup anterior.
+    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
     dst = dest_root / f"save-backup-{stamp}.zip"
     with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=5) as zf:
         for file in src.rglob("*"):

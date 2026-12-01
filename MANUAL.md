@@ -23,8 +23,8 @@ rustup toolchain install 1.98.1-x86_64-pc-windows-msvc
 No PowerShell, abra uma pasta onde você costuma guardar projetos. Execute uma linha de cada vez.
 
 ```powershell
-git clone https://github.com/luiksksk/gta6-victory-rtx3060.git
-cd gta6-victory-rtx3060
+git clone https://github.com/luiksksk/public-changes-dedsec.git
+cd public-changes-dedsec
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\VIctory.ps1 -Acao Compilar
 ```
 
