@@ -48,7 +48,7 @@ AGILITY_NUGET_URL = "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D
 UPSTREAM_NVIDIA_REPO = "trustno1-coder/VIctory-NVIDIA"
 UPSTREAM_NVIDIA_DIRECT_URL = "https://github.com/trustno1-coder/VIctory-NVIDIA/releases/latest/download/victory.exe"
 UPSTREAM_RX580_REPO = "bymsec/victory-rx580"
-UPSTREAM_RX580_DIRECT_URL = "https://github.com/bymsec/victory-rx580/releases/download/v0.2.0/OldWolf-rx580-simo.zip"
+UPSTREAM_RX580_DIRECT_URL = "https://github.com/bymsec/victory-rx580/releases/download/v0.2.4/OldWolf-rx580-simo.zip"
 
 
 @dataclass
@@ -223,14 +223,14 @@ def inspect_dependencies(cfg: LauncherConfig) -> List[DependencyItem]:
         )
     )
 
-    # 6. Runtime AMD RX 580 (No Mesh Shaders)
+    # 6. Runtime AMD RX 580 (No Mesh Shaders — v0.2.4+ fixes 16 GB RAM / SSD 100%)
     rx_exe = Path(cfg.rx580_exe)
     rx_ok = _is_valid_pe(rx_exe)
     items.append(
         DependencyItem(
             key="runtime_rx580",
             name="Runtime AMD RX 580 Sem Mesh (victory-rx580.exe)",
-            description="Baixa pré-compilado oficial (bymsec/victory-rx580 Release) sem Mesh Shaders.",
+            description="Baixa bymsec/victory-rx580 v0.2.4+ (fix 16GB RAM/SSD 100%, +FPS e mod menu F8).",
             installed=rx_ok,
             detail=f"Pronto ({rx_exe.stat().st_size / (1024 * 1024):.1f} MiB)" if rx_ok else "Ausente — clique em BAIXAR",
             optional=(cfg.engine != "amd_rx580"),
@@ -352,7 +352,7 @@ def ensure_rx580_skip_lists(cfg: LauncherConfig) -> Optional[Path]:
     skip_dir = Path(cfg.rx580_exe).parent / "skip"
     if not (skip_dir / "skip_killfx.txt").exists():
         skip_dir.mkdir(parents=True, exist_ok=True)
-        base_url = "https://raw.githubusercontent.com/bymsec/victory-rx580/simo-rx580/rx580/skip"
+        base_url = "https://raw.githubusercontent.com/bymsec/victory-rx580/main/rx580/skip"
         for grp in RX580_DEFAULT_SKIP_GROUPS:
             fp = skip_dir / f"skip_{grp}.txt"
             if fp.exists():
@@ -391,9 +391,9 @@ def _install_runtime_rx580(cfg: LauncherConfig, log: Callable[[str], None], cf: 
         return _extract_rx580_zip(raw, dst, tag, log)
 
     try:
-        log(f"Baixando pacote oficial RX 580 (v0.2.0) direto de {UPSTREAM_RX580_REPO}...")
+        log(f"Baixando pacote oficial RX 580 (v0.2.4) direto de {UPSTREAM_RX580_REPO}...")
         raw = _download_bytes(UPSTREAM_RX580_DIRECT_URL, timeout=300)
-        return _extract_rx580_zip(raw, dst, "v0.2.0", log)
+        return _extract_rx580_zip(raw, dst, "v0.2.4", log)
     except Exception as exc:
         log(f"Download direto RX 580 falhou ({exc}), tentando compilação local...")
 

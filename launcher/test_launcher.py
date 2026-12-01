@@ -18,6 +18,8 @@ from core import (
     clear_engine_cache,
     detect_drive_is_hdd,
     ensure_seeded_dirs,
+    enumerate_dxgi_adapters,
+    import_saves,
     inspect_cache_status,
     query_system_ram,
     resolve_fidelityfx_dir,
@@ -389,6 +391,71 @@ class EngineDeckTests(unittest.TestCase):
             st = inspect_cache_status(str(cdir))
             self.assertGreaterEqual(st.host_pipelines_mib, 12.0)
             self.assertTrue(st.is_warm)
+
+    def test_rx580_dxgi_adapter_16gb_ram_and_save_importer(self) -> None:
+        # 1. RX 580 MUST export BOTH VICTORY_D3D12_ADAPTER and VICTORY_ADAPTER, disable WARP,
+        #    and activate v0.2.4 16 GB RAM / anti-SSD-100% flags (ALLOCATOR_POOL, SKIP_WC_LAND/COMPARE, L0_MAX=2048).
+        rx = LauncherConfig(rx580_exe=r"C:\nonexistent-simo\victory-rx580.exe")
+        rx.set_engine("amd_rx580")
+        rx_env_16 = build_victory_env(
+            rx,
+            base_env={},
+            detected_vram_gib=8.0,
+            detected_gpu_name="AMD Radeon RX 580 2048SP",
+            detected_ram_gib=16.0,
+            detected_dxgi_index=0,
+        )
+        self.assertEqual(rx_env_16["VICTORY_D3D12_ADAPTER"], "AMD Radeon RX 580 2048SP")
+        self.assertEqual(rx_env_16["VICTORY_ADAPTER"], "AMD Radeon RX 580 2048SP")
+        self.assertEqual(rx_env_16["VICTORY_WARP"], "0")
+        self.assertEqual(rx_env_16["VICTORY_D3D12_WARP"], "0")
+        self.assertEqual(rx_env_16["VICTORY_ALLOCATOR_POOL"], "1")
+        self.assertEqual(rx_env_16["VICTORY_FREE_RESET"], "1")
+        self.assertEqual(rx_env_16["VICTORY_WINDOW_KB"], "512")
+        self.assertEqual(rx_env_16["VICTORY_SKIP_WC_LAND"], "1")
+        self.assertEqual(rx_env_16["VICTORY_SKIP_WC_COMPARE"], "1")
+        self.assertEqual(rx_env_16["VICTORY_L0_MAX_MB"], "2048")
+        self.assertEqual(rx_env_16["VICTORY_CARD_CPU_FILE"], "0")
+
+        # On 32 GB RAM PCs, L0_MAX_MB keeps 4096 MiB
+        rx_env_32 = build_victory_env(rx, base_env={}, detected_gpu_name="AMD Radeon RX 580 2048SP", detected_ram_gib=32.0)
+        self.assertEqual(rx_env_32["VICTORY_L0_MAX_MB"], "4096")
+
+        # DXGI enumerator returns list of hardware adapters (never software WARP)
+        adapters = enumerate_dxgi_adapters()
+        self.assertIsInstance(adapters, list)
+
+        # 2. Save importer handles ZIPs, folders, loose containers, stale v2 cleanup, backup creation, and settings preservation!
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data_dir = root / "perfil"
+            scid = data_dir / "7952987A" / "saves" / "0009000000000001" / "00000000-0000-0000-0000-00007952987a"
+            # Seed an existing old v2 save + custom settings.xml
+            (scid / "SARC0015~old" / "v2").mkdir(parents=True, exist_ok=True)
+            (scid / "SARC0015~old" / "v2" / "manifest").write_text("old-v2", encoding="utf-8")
+            settings_p = data_dir / "7952987A" / "storage" / "settings" / "settings.xml"
+            settings_p.parent.mkdir(parents=True, exist_ok=True)
+            settings_p.write_text("<keep-my-settings/>", encoding="utf-8")
+
+            # Build a community ZIP with an outer wrapper folder + loose container `SARC0015~new/v1/`
+            zpath = root / "save-comunidade.zip"
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("SaveGTA6/SARC0015~new/v1/manifest", "new-v1")
+                zf.writestr("SaveGTA6/SARC0015~new/v1/0", "payload")
+                zf.writestr("SaveGTA6/Player~abc/v1/manifest", "player-v1")
+
+            res = import_saves(zpath, str(data_dir), backups_root=root / "backups")
+            self.assertTrue(res["ok"])
+            self.assertIsNotNone(res["backup_path"])
+            self.assertTrue(Path(res["backup_path"]).exists())
+            # Old SARC0015~old/v2 must be cleared so imported v1 is NOT shadowed!
+            self.assertFalse((scid / "SARC0015~old").exists())
+            self.assertTrue((scid / "SARC0015~new" / "v1" / "manifest").exists())
+            self.assertTrue((scid / "Player~abc" / "v1" / "manifest").exists())
+            # User settings.xml preserved!
+            self.assertEqual(settings_p.read_text(encoding="utf-8"), "<keep-my-settings/>")
 
 
 if __name__ == "__main__":

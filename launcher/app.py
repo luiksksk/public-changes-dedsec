@@ -47,6 +47,7 @@ from core import (
     detect_hardware_profile,
     ensure_seeded_dirs,
     find_runtime_pids,
+    import_saves,
     inspect_cache_status,
     query_commit_limit_gib,
     query_process_ram,
@@ -314,7 +315,21 @@ class VictoryEngineDeckApp:
 
         # Sidebar bottom utility buttons (y = 508..630)
         self.btn_side_backup = DeckButton(
-            self.canvas, 14, 508, SIDEBAR_W - 28, 34, "BACKUP DOS SAVES (.ZIP)", (22, 30, 46), (28, 38, 58), self._on_backup_save, radius=8, font_size=9
+            self.canvas, 14, 508, 101, 34, "BACKUP SAVES", (22, 30, 46), (28, 38, 58), self._on_backup_save, radius=8, font_size=8
+        )
+        self.btn_side_import = DeckButton(
+            self.canvas,
+            121,
+            508,
+            101,
+            34,
+            "IMPORTAR SAVES",
+            (18, 54, 54),
+            (22, 76, 86),
+            self._on_import_saves,
+            radius=8,
+            font_size=8,
+            outline=(56, 189, 248, 200),
         )
         self.btn_side_folders = DeckButton(
             self.canvas, 14, 548, SIDEBAR_W - 28, 34, "ABRIR PASTAS", (22, 30, 46), (28, 38, 58), self._on_open_folders, radius=8, font_size=9
@@ -910,7 +925,7 @@ class VictoryEngineDeckApp:
         elif u32 in (0x887A0005, 0x887A0006, 0x887A0007):
             cause = (
                 f"Código {rc} (0x{u32:08X} — DXGI_ERROR_DEVICE_REMOVED / GPU perdida no relay).\n\n"
-                "• O launcher v2.4.0 já aplica a correção contra o travamento RTX 40/50 (shader 4fb416369fc50b6e + VICTORY_DYNAMIC_SLOTS=262144).\n"
+                "• O launcher v2.5.0 já aplica a correção contra o travamento RTX 40/50 (shader 4fb416369fc50b6e + VICTORY_DYNAMIC_SLOTS=262144).\n"
                 "• Se o erro voltar durante gameplay (especialmente com DLSS MFG 4x–6x em placa de 12 GB como RTX 5070):\n"
                 "  1) Em CONFIGURAÇÕES → Aba 4 (MOTOR), mude 'Relay (Velocidade)' de 2 para 1.\n"
                 "  2) Em CONFIGURAÇÕES → Aba 1 (IMAGEM), teste DLSS FG 2x ou 3x (ou 'VRAM para Texturas' em 70%)."
@@ -920,6 +935,11 @@ class VictoryEngineDeckApp:
                 f"O jogo encerrou logo ao abrir (código {rc} / 0x{u32:08X}).\n\n"
                 "• Confira o detalhe abaixo ou abra launcher\\last-game.log para ver a causa completa."
             )
+            if self.cfg.engine == "amd_rx580":
+                cause += (
+                    "\n• RX 580 + 16 GB RAM: abra DEPENDÊNCIAS e clique em REINSTALAR em 'Runtime AMD RX 580' "
+                    "(para baixar a v0.2.4 que reduz 3–4 GB de RAM/SSD) e deixe o Arquivo de Paginação do Windows em 24–32 GB."
+                )
 
         body = cause
         if diag:
@@ -1005,7 +1025,31 @@ class VictoryEngineDeckApp:
                 self._start_warm_job("preload")
                 return
 
-        env = build_victory_env(self.cfg, detected_vram_gib=self.hw.vram_gib, detected_gpu_name=self.hw.gpu_name)
+        # Warn on 16 GB RAM PCs with small Windows Pagefile (< 32 GiB total commit) — prevents SSD 100% + sudden crash!
+        _, total_ram_g, _, _ = query_system_ram()
+        commit_tot_g, _ = query_commit_limit_gib()
+        if 1.0 < total_ram_g <= 18.0 and 1.0 < commit_tot_g < 32.0:
+            proceed_pf = messagebox.askyesno(
+                "Memória Virtual (Pagefile) baixa para 16 GB RAM",
+                f"Seu PC tem {total_ram_g:.1f} GiB de RAM e {commit_tot_g:.1f} GiB de Memória Virtual total (RAM + Pagefile).\n\n"
+                "O GTA VI chega a usar 16–22 GB de memória; com Pagefile baixo, o SSD pode bater 100% e o jogo fecha sozinho.\n"
+                "Recomendado: aumentar o Arquivo de Paginação do Windows (mín. 24 GB / máx. 32 GB) e fechar navegador/Discord.\n"
+                + (
+                    "Na RX 580, atualize também o Runtime AMD RX 580 (v0.2.4+) em DEPENDÊNCIAS para economizar ~3,5 GB de RAM.\n\n"
+                    if self.cfg.engine == "amd_rx580"
+                    else "\n"
+                )
+                + "Deseja iniciar o jogo mesmo assim agora?",
+            )
+            if not proceed_pf:
+                return
+
+        env = build_victory_env(
+            self.cfg,
+            detected_vram_gib=self.hw.vram_gib,
+            detected_gpu_name=self.hw.gpu_name,
+            detected_dxgi_index=self.hw.dxgi_index,
+        )
         argv = build_command(self.cfg, "play")
         try:
             self.game_log_fh = self.game_log_path.open("w", encoding="utf-8", errors="replace")
@@ -1060,7 +1104,12 @@ class VictoryEngineDeckApp:
 
         labels = {"shaders": "Aquecendo Shaders...", "warm": "Aquecendo Pipelines...", "preload": "Pré-compilando Shaders + Pipelines..."}
         self.job_progress = PreloadProgress(action=action, stage=labels.get(action, "Processando..."))
-        env = build_victory_env(self.cfg, detected_vram_gib=self.hw.vram_gib, detected_gpu_name=self.hw.gpu_name)
+        env = build_victory_env(
+            self.cfg,
+            detected_vram_gib=self.hw.vram_gib,
+            detected_gpu_name=self.hw.gpu_name,
+            detected_dxgi_index=self.hw.dxgi_index,
+        )
         argv = build_command(self.cfg, action)
         self._log(f"[{ENGINE_META[self.cfg.engine]['name']}] Executando: {Path(exe).name} {' '.join(argv[1:3])}")
 
@@ -1188,6 +1237,48 @@ class VictoryEngineDeckApp:
             messagebox.showinfo("Backup de Saves", f"Backup salvo em:\n{dst}")
         except Exception as exc:
             messagebox.showerror("Erro no Backup", str(exc))
+
+    def _on_import_saves(self) -> None:
+        if self.game_proc is not None and self.game_proc.poll() is None:
+            messagebox.showwarning("Jogo aberto", "Feche o jogo antes de importar saves para evitar corrupção.")
+            return
+        menu = tk.Menu(self.root, tearoff=0, bg=C_MODAL, fg=C_TEXT, activebackground="#1E304C", activeforeground="#FFFFFF")
+        menu.add_command(label="Importar de arquivo .ZIP...", command=self._import_saves_from_zip)
+        menu.add_command(label="Importar de pasta do save...", command=self._import_saves_from_folder)
+        menu.tk_popup(self.root.winfo_rootx() + 125, self.root.winfo_rooty() + 505)
+
+    def _import_saves_from_zip(self) -> None:
+        chosen = filedialog.askopenfilename(
+            title="Selecione o arquivo .ZIP com os saves do GTA VI",
+            filetypes=[("Arquivo ZIP de Save", "*.zip"), ("Todos os arquivos", "*.*")],
+        )
+        if chosen:
+            self._run_import_saves(chosen)
+
+    def _import_saves_from_folder(self) -> None:
+        chosen = filedialog.askdirectory(title="Selecione a pasta do save (7952987A, saves, XUID ou SARC0000~...)")
+        if chosen:
+            self._run_import_saves(chosen)
+
+    def _run_import_saves(self, source_path: str) -> None:
+        try:
+            res = import_saves(source_path, self.cfg.data_dir)
+            slots = ", ".join(res["containers"]) if res["containers"] else "perfil"  # type: ignore[arg-type]
+            backup_p = res.get("backup_path")
+            self._log(f"Saves importados ({res['files_copied']} arq · {slots}).")
+            msg = (
+                f"Saves importados com sucesso!\n\n"
+                f"• Formato detectado: {res['format_detected']}\n"
+                f"• Containers instalados: {slots}\n"
+                f"• Arquivos copiados: {res['files_copied']}\n"
+                f"• Pasta destino: {res['dest_dir']}"
+            )
+            if backup_p:
+                msg += f"\n\nBackup automático dos seus saves antigos criado em:\n{backup_p}"
+            messagebox.showinfo("Saves Importados", msg)
+        except Exception as exc:
+            self._log(f"Erro ao importar saves: {exc}")
+            messagebox.showerror("Erro ao importar saves", str(exc))
 
     def _open_folder_safe(self, path: str, create_if_missing: bool = False) -> None:
         p = Path(path)

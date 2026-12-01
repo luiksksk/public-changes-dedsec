@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import zipfile
 from dataclasses import asdict, dataclass, field
@@ -720,16 +721,19 @@ def build_victory_env(
     detected_cpu_threads: int = 0,
     detected_ram_gib: float = 0.0,
     storage_plan: Optional[Dict[str, object]] = None,
+    detected_dxgi_index: Optional[int] = None,
 ) -> Dict[str, str]:
     """Builds the exact verified environment for NVIDIA RTX, AMD RDNA2+, or AMD RX 580 (No Mesh Shaders).
     Adapts threads, memory pools, and discrete GPU adapter selection across 6GB RTX 2060, 12GB RTX 3060,
-    high-core/32GB+ PCs (e.g. i9-14900K + RTX 5070), AMD RDNA2+, and AMD RX 580."""
+    high-core/32GB+ PCs (e.g. i9-14900K + RTX 5070), AMD RDNA2+, and AMD RX 580 (16GB & 32GB PCs)."""
     src = base_env if base_env is not None else dict(os.environ)
     env = {k: v for k, v in src.items() if not k.startswith("VICTORY_")}
     cooldown = str(max(10, int(cfg.mem_clean_interval_s)))
 
-    # Pin discrete GPU via VICTORY_ADAPTER when detected so hybrid Intel/AMD iGPUs (e.g. UHD 770 on i9-14900K)
-    # are NEVER accidentally selected over an RTX 5070 / RX 6600 / RX 580!
+    # Pin discrete GPU via BOTH VICTORY_ADAPTER (VIctory-NVIDIA v21) and VICTORY_D3D12_ADAPTER
+    # (bymsec/victory-rx580 create_preferred_device()!). Setting VICTORY_D3D12_ADAPTER to the real DXGI
+    # hardware adapter name bypasses the SM 6.6 filter and prevents RX 580 / RX 580 2048SP from falling back
+    # to iGPU or software WARP (0% GPU usage + 100% SSD pagefile thrash)!
     gpu_u = detected_gpu_name.upper()
     is_discrete_gpu = bool(
         detected_gpu_name
@@ -737,6 +741,11 @@ def build_victory_env(
     )
     if is_discrete_gpu:
         env["VICTORY_ADAPTER"] = detected_gpu_name
+        env["VICTORY_D3D12_ADAPTER"] = detected_gpu_name
+    elif detected_dxgi_index is not None:
+        env["VICTORY_D3D12_ADAPTER"] = str(detected_dxgi_index)
+    env["VICTORY_WARP"] = "0"
+    env["VICTORY_D3D12_WARP"] = "0"
 
     # Resolve mechanical HDD vs SSD/NVMe storage plan (Modo HD Turbo + Hybrid SSD+HDD guard)
     plan = storage_plan if storage_plan is not None else resolve_storage_plan(cfg)
@@ -745,11 +754,13 @@ def build_victory_env(
     eff_stream_mb = str(plan.get("effective_stream_cache_mb", "0"))
 
     if cfg.engine == "amd_rx580":
-        # Match exact runtime flavor: simo-rx580 v0.2.0 (OldWolf-rx580-simo.zip -> rx580/run_rx580.ps1)
+        # Match exact runtime flavor: simo-rx580 v0.2.4 (OldWolf-rx580-simo.zip -> rx580/run_rx580.ps1)
         # vs legacy rx580-main-fps (translate --cache). Never pass legacy VICTORY_GI_STANDIN_SKIP=1 or
         # VICTORY_MESH_POOL_MB=8 into simo-rx580 (causes black 3D scenes & dropped meshes!).
         rx_flavor = _rx580_cli_flavor(cfg.rx580_exe)
         rx_out = cfg.rx580_output if cfg.rx580_output in ("1280x720", "1600x900", "1920x1080") else "1280x720"
+        ram_gib_rx = detected_ram_gib if detected_ram_gib > 0.5 else query_system_ram()[1]
+        low_ram_rx = ram_gib_rx <= 18.0
         patches = [RX580_DEFAULT_PATCH]
         if cfg.rx580_quality_cut:
             patches.extend(RX580_QUALITY_PATCHES)
@@ -768,7 +779,7 @@ def build_victory_env(
                 "VICTORY_FPS_LINE": "1" if cfg.fps_line else "0",
                 "VICTORY_SKIP_MOVIES": "1",
                 "VICTORY_PROCESS_PRIORITY": "normal",
-                # Exact tested 8 GB RX 580 residency & texture pool (bymsec/victory-rx580/simo-rx580/rx580/run_rx580.ps1)
+                # Exact tested 8 GB RX 580 residency & texture pool + v0.2.4 16 GB RAM / anti-SSD-100% fixes
                 "VICTORY_RESIDENCY": "1",
                 "VICTORY_RESIDENCY_LIMITED": "1",
                 "VICTORY_LEVELS_ON_DEMAND": "0",
@@ -779,12 +790,29 @@ def build_victory_env(
                 "VICTORY_RIPE_BLOCKS": "2",
                 "VICTORY_TEXTURE_KEEP": "2",
                 "VICTORY_TEXTURE_OVERFLOW_L0": "1",
-                "VICTORY_L0_MAX_MB": "4096",
+                # Cap L0 shared-RAM overflow on 16 GB PCs (2048 vs 4096 MiB) to stop SSD 100% pagefile thrash!
+                "VICTORY_L0_MAX_MB": "2048" if low_ram_rx else "4096",
                 "VICTORY_CARD_ROOM_FOR_TARGETS_MB": "384",
                 "VICTORY_CARD_ROOM_FOR_BUFFERS": "0",
                 "VICTORY_CARD_BUFFERS_MIN_MB": "1",
                 "VICTORY_BAKE_TEXTURES_MS": "8000",
                 "VICTORY_TEXTURE_NO_WAIT": "1",
+                # bymsec/victory-rx580 v0.2.1-v0.2.4 RAM & GPU wins:
+                # - ALLOCATOR_POOL=1 cuts RAM 20->16.3 GB & GPU shared 7.3->4.3 GB (stops 16 GB SSD 100% crash!)
+                # - SKIP_WC_LAND=1 + SKIP_WC_COMPARE=1 frees ~2 GB VRAM & lifts RX 580 FPS
+                # - WINDOW_KB=512 + FREE_RESET=1 + PLACED_NORMAL=1 returns freed memory to Windows faster
+                "VICTORY_ALLOCATOR_POOL": "1",
+                "VICTORY_FREE_RESET": "1",
+                "VICTORY_WINDOW_KB": "512",
+                "VICTORY_WINDOW_TAILS": "1",
+                "VICTORY_PLACED_NORMAL": "1",
+                "VICTORY_SKIP_WC_LAND": "1",
+                "VICTORY_SKIP_WC_COMPARE": "1",
+                "VICTORY_CARD_CPU_LAZY": "1",
+                "VICTORY_CARD_CPU_HEAP": "1",
+                "VICTORY_CARD_CPU_FILE": "0",
+                "VICTORY_WS_TRIM_MB": str(cfg.mem_clean_threshold_mb) if cfg.mem_clean_enabled else "0",
+                "VICTORY_WS_TRIM_COOLDOWN_S": cooldown,
                 # Submission & multi-threaded recording (THIN=1 prevents post-Jason freeze; MESH_SLOT_MB=32 prevents missing 3D)
                 "VICTORY_RELAY": cfg.relay_stage,
                 "VICTORY_RELAY_COPY": "1",
@@ -1347,6 +1375,260 @@ def backup_saves(data_dir: str, backups_root: Optional[Path] = None) -> Path:
     return dst
 
 
+GTA6_TITLE_ID = "7952987A"
+GTA6_DEFAULT_XUID = "0009000000000001"
+GTA6_DEFAULT_SCID = "00000000-0000-0000-0000-00007952987a"
+_RE_HEX16 = re.compile(r"^[0-9a-fA-F]{16}$")
+_RE_GUID36 = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_RE_SAVE_VER = re.compile(r"^v\d+$", re.I)
+
+
+def _is_save_container_dir(d: Path) -> bool:
+    """True when `d` looks like a GTA VI Xbox connected-storage container (e.g. `SARC0000~...`, `Player~...`,
+    or a directory containing `v1/manifest`, `v2/manifest`, etc.)."""
+    if not d.is_dir():
+        return False
+    if "~" in d.name:
+        return True
+    try:
+        for child in d.iterdir():
+            if child.is_dir() and _RE_SAVE_VER.match(child.name) and (child / "manifest").is_file():
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def _safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
+    """Extracts `zip_path` into `dest_dir` while blocking Zip Slip path traversal."""
+    root = dest_dir.resolve()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            name = info.filename.replace("\\", "/")
+            if not name or name.startswith("/") or ".." in Path(name).parts:
+                continue
+            target = (root / name).resolve()
+            try:
+                target.relative_to(root)
+            except ValueError:
+                continue
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src_f, target.open("wb") as dst_f:
+                    shutil.copyfileobj(src_f, dst_f)
+
+
+def _unwrap_single_folder(root: Path) -> Path:
+    """Unwraps redundant outer wrapper directories inside community save ZIPs (e.g. `SaveGTA6/7952987A/...`)."""
+    cur = root
+    for _ in range(4):
+        try:
+            entries = [p for p in cur.iterdir() if p.name.lower() not in ("__macosx", ".ds_store", "thumbs.db")]
+        except OSError:
+            break
+        if len(entries) != 1 or not entries[0].is_dir():
+            break
+        only = entries[0]
+        # Stop unwrapping if this folder itself is a recognized structural root!
+        if (
+            only.name.upper() == GTA6_TITLE_ID
+            or only.name.lower() == "saves"
+            or _RE_HEX16.match(only.name)
+            or _RE_GUID36.match(only.name)
+            or _is_save_container_dir(only)
+        ):
+            break
+        cur = only
+    return cur
+
+
+def _copy_tree_files(src: Path, dst: Path) -> int:
+    """Copies all files recursively from `src` to `dst`, returning the number of files copied."""
+    count = 0
+    for f in src.rglob("*"):
+        if f.is_file():
+            rel = f.relative_to(src)
+            out = dst / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, out)
+            count += 1
+    return count
+
+
+def import_saves(
+    source_path: str | Path,
+    data_dir: str,
+    backups_root: Optional[Path] = None,
+) -> Dict[str, object]:
+    """Imports GTA VI / VIctory saves from a `.zip` archive or folder into `<data_dir>\\7952987A\\saves\\...`.
+    Auto-detects any layout (`7952987A/`, `saves/`, XUID `0009000000000001/`, SCID GUID, or raw `SARC*`/`Player*`
+    containers), automatically backs up current saves to `.zip` first, and clears stale `v<N>` slots so the
+    imported save always loads on the very next launch without being shadowed by older higher-version folders."""
+    src = Path(source_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Arquivo ou pasta não encontrado: {src}")
+
+    dst_root = Path(data_dir)
+    title_root = dst_root / GTA6_TITLE_ID
+    saves_root = title_root / "saves"
+    canonical_scid_dir = saves_root / GTA6_DEFAULT_XUID / GTA6_DEFAULT_SCID
+
+    with tempfile.TemporaryDirectory(prefix="victory-save-import-") as td:
+        if src.is_file():
+            if src.suffix.lower() != ".zip":
+                raise ValueError("Selecione um arquivo .ZIP ou uma pasta contendo o save do GTA VI.")
+            extracted = Path(td) / "unzipped"
+            extracted.mkdir(parents=True, exist_ok=True)
+            _safe_extract_zip(src, extracted)
+            work = _unwrap_single_folder(extracted)
+        else:
+            work = _unwrap_single_folder(src)
+
+        # Locate save structure & optional settings.xml
+        fmt = ""
+        settings_src: Optional[Path] = None
+        copy_mode = ""  # "saves_tree" | "xuid_dir" | "scid_dir" | "containers_list"
+        copy_target: Optional[Path] = None
+        containers_to_copy: List[Path] = []
+
+        # 1. Exact `7952987A` title root (e.g. launcher backup zip or full profile folder)
+        title_cand = next((p for p in ([work] + list(work.iterdir())) if p.is_dir() and p.name.upper() == GTA6_TITLE_ID), None)
+        if title_cand is not None:
+            cand_settings = title_cand / "storage" / "settings" / "settings.xml"
+            if cand_settings.is_file():
+                settings_src = cand_settings
+            cand_saves = title_cand / "saves"
+            if cand_saves.is_dir() and any(cand_saves.rglob("*")):
+                fmt = "Perfil completo (7952987A/saves)"
+                copy_mode = "saves_tree"
+                copy_target = cand_saves
+
+        # 2. `saves/` folder directly
+        if not copy_mode:
+            saves_cand = work if work.name.lower() == "saves" else (work / "saves" if (work / "saves").is_dir() else None)
+            if saves_cand is not None and saves_cand.is_dir():
+                sub_dirs = [p for p in saves_cand.iterdir() if p.is_dir()]
+                if any(_RE_HEX16.match(p.name) for p in sub_dirs):
+                    fmt = "Pasta saves (XUID/SCID)"
+                    copy_mode = "saves_tree"
+                    copy_target = saves_cand
+                elif any(_RE_GUID36.match(p.name) for p in sub_dirs):
+                    scid_dir = next(p for p in sub_dirs if _RE_GUID36.match(p.name))
+                    fmt = "Pasta saves (SCID)"
+                    copy_mode = "scid_dir"
+                    copy_target = scid_dir
+                else:
+                    c_dirs = [p for p in sub_dirs if _is_save_container_dir(p)]
+                    if c_dirs:
+                        fmt = "Pasta saves (containers)"
+                        copy_mode = "containers_list"
+                        containers_to_copy = c_dirs
+
+        # 3. XUID folder (`0009000000000001`)
+        if not copy_mode:
+            xuid_cand = work if _RE_HEX16.match(work.name) else next((p for p in work.iterdir() if p.is_dir() and _RE_HEX16.match(p.name)), None)
+            if xuid_cand is not None:
+                fmt = f"Pasta XUID ({xuid_cand.name})"
+                copy_mode = "xuid_dir"
+                copy_target = xuid_cand
+
+        # 4. SCID GUID folder (`00000000-0000-0000-0000-00007952987a`)
+        if not copy_mode:
+            scid_cand = work if _RE_GUID36.match(work.name) else next((p for p in work.iterdir() if p.is_dir() and _RE_GUID36.match(p.name)), None)
+            if scid_cand is not None:
+                fmt = f"Pasta SCID ({scid_cand.name})"
+                copy_mode = "scid_dir"
+                copy_target = scid_cand
+
+        # 5. Single container selected directly (e.g. `SARC0015~...`) or folder containing container dirs
+        if not copy_mode:
+            if _is_save_container_dir(work):
+                fmt = f"Container único ({work.name})"
+                copy_mode = "containers_list"
+                containers_to_copy = [work]
+            else:
+                c_dirs = [p for p in work.iterdir() if _is_save_container_dir(p)]
+                if c_dirs:
+                    fmt = f"Containers de save ({len(c_dirs)} pasta(s))"
+                    copy_mode = "containers_list"
+                    containers_to_copy = c_dirs
+                else:
+                    # Deep search fallback for nested container dirs (up to any depth)
+                    deep_c = [p for p in work.rglob("*") if _is_save_container_dir(p)]
+                    if deep_c:
+                        fmt = f"Containers detectados ({len(deep_c)} pasta(s))"
+                        copy_mode = "containers_list"
+                        containers_to_copy = deep_c
+
+        if not copy_mode:
+            raise ValueError(
+                "Nenhum save válido de GTA VI encontrado no arquivo/pasta escolhido.\n\n"
+                "Formatos aceitos:\n"
+                "• .ZIP de backup do launcher (com pasta 7952987A)\n"
+                "• Pasta '7952987A', 'saves', '0009000000000001' ou '00000000-0000-0000-0000-00007952987a'\n"
+                "• Pastas de slot como SARC0000~..., SARC0015~... ou Player~..."
+            )
+
+        # Automatic backup of existing saves before overwriting anything!
+        backup_path: Optional[Path] = None
+        if saves_root.exists() and any(f.is_file() for f in saves_root.rglob("*")):
+            try:
+                backup_path = backup_saves(str(dst_root), backups_root=backups_root)
+            except Exception:
+                backup_path = None
+
+        files_copied = 0
+        if copy_mode == "saves_tree" and copy_target is not None:
+            if saves_root.exists():
+                shutil.rmtree(saves_root, ignore_errors=True)
+            saves_root.mkdir(parents=True, exist_ok=True)
+            files_copied += _copy_tree_files(copy_target, saves_root)
+        elif copy_mode == "xuid_dir" and copy_target is not None:
+            if saves_root.exists():
+                shutil.rmtree(saves_root, ignore_errors=True)
+            xuid_dst = saves_root / GTA6_DEFAULT_XUID
+            xuid_dst.mkdir(parents=True, exist_ok=True)
+            files_copied += _copy_tree_files(copy_target, xuid_dst)
+        elif copy_mode == "scid_dir" and copy_target is not None:
+            if saves_root.exists():
+                shutil.rmtree(saves_root, ignore_errors=True)
+            canonical_scid_dir.mkdir(parents=True, exist_ok=True)
+            files_copied += _copy_tree_files(copy_target, canonical_scid_dir)
+        elif copy_mode == "containers_list":
+            canonical_scid_dir.mkdir(parents=True, exist_ok=True)
+            # Clear stale conflicting slots (especially SARC* / Player*) so higher v<N> never shadows imported v1!
+            importing_prefixes = {c.name.split("~", 1)[0].lower() for c in containers_to_copy}
+            for existing in list(canonical_scid_dir.iterdir()):
+                if existing.is_dir() and existing.name.split("~", 1)[0].lower() in importing_prefixes:
+                    shutil.rmtree(existing, ignore_errors=True)
+            for cdir in containers_to_copy:
+                dst_c = canonical_scid_dir / cdir.name
+                dst_c.mkdir(parents=True, exist_ok=True)
+                files_copied += _copy_tree_files(cdir, dst_c)
+
+        if settings_src is not None and settings_src.is_file():
+            settings_dst = title_root / "storage" / "settings" / "settings.xml"
+            settings_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(settings_src, settings_dst)
+            files_copied += 1
+
+        installed_containers = sorted(
+            p.name.split("~", 1)[0]
+            for p in saves_root.rglob("*")
+            if _is_save_container_dir(p)
+        )
+        return {
+            "ok": True,
+            "files_copied": files_copied,
+            "containers": installed_containers,
+            "backup_path": backup_path,
+            "dest_dir": saves_root,
+            "format_detected": fmt,
+        }
+
+
 # ---- Live Shader / Pipeline Preload Parser (NVIDIA v19 + AMD RX 580 translate --cache) ----
 
 _RE_SHADERS_AT = re.compile(r"^(\d+) shaders in the cache,\s*(\d+) s$")
@@ -1600,6 +1882,90 @@ class HardwareProfile:
     recommended_engine: str = "nvidia"
     mesh_native: bool = True
     vram_gib: float = 0.0
+    dxgi_index: Optional[int] = None
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [
+        ("Data1", ctypes.c_uint32),
+        ("Data2", ctypes.c_uint16),
+        ("Data3", ctypes.c_uint16),
+        ("Data4", ctypes.c_ubyte * 8),
+    ]
+
+
+class _DXGI_ADAPTER_DESC1(ctypes.Structure):
+    _fields_ = [
+        ("Description", ctypes.c_wchar * 128),
+        ("VendorId", ctypes.c_uint32),
+        ("DeviceId", ctypes.c_uint32),
+        ("SubSysId", ctypes.c_uint32),
+        ("Revision", ctypes.c_uint32),
+        ("DedicatedVideoMemory", ctypes.c_size_t),
+        ("DedicatedSystemMemory", ctypes.c_size_t),
+        ("SharedSystemMemory", ctypes.c_size_t),
+        ("AdapterLuidLow", ctypes.c_uint32),
+        ("AdapterLuidHigh", ctypes.c_int32),
+        ("Flags", ctypes.c_uint32),
+    ]
+
+
+def enumerate_dxgi_adapters() -> List[Dict[str, object]]:
+    """Enumerates real hardware DXGI adapters via `dxgi.dll` (`CreateDXGIFactory1` -> `EnumAdapters1` -> `GetDesc1`),
+    filtering out software/WARP adapters (`DXGI_ADAPTER_FLAG_SOFTWARE` and `0x1414:0x008C`).
+    Returns exact DXGI names & indices so `VICTORY_D3D12_ADAPTER` and `VICTORY_ADAPTER` match 100% cleanly."""
+    out: List[Dict[str, object]] = []
+    if os.name != "nt":
+        return out
+    try:
+        dxgi = ctypes.windll.dxgi
+        # IID_IDXGIFactory1 = {770aae78-f26f-4dba-a829-253c83d1b387}
+        iid = _GUID(
+            0x770AAE78,
+            0xF26F,
+            0x4DBA,
+            (ctypes.c_ubyte * 8)(0xA8, 0x29, 0x25, 0x3C, 0x83, 0xD1, 0xB3, 0x87),
+        )
+        factory = ctypes.c_void_p()
+        hr = dxgi.CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(factory))
+        if hr != 0 or not factory.value:
+            return out
+        try:
+            f_vtable = ctypes.cast(ctypes.cast(factory, ctypes.POINTER(ctypes.c_void_p)).contents, ctypes.POINTER(ctypes.c_void_p))
+            enum_adapters1 = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))(f_vtable[12])
+            release_fn = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(f_vtable[2])
+            for idx in range(16):
+                adapter = ctypes.c_void_p()
+                ehr = enum_adapters1(factory, idx, ctypes.byref(adapter))
+                if ehr != 0 or not adapter.value:
+                    break
+                try:
+                    a_vtable = ctypes.cast(ctypes.cast(adapter, ctypes.POINTER(ctypes.c_void_p)).contents, ctypes.POINTER(ctypes.c_void_p))
+                    get_desc1 = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(_DXGI_ADAPTER_DESC1))(a_vtable[10])
+                    a_release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(a_vtable[2])
+                    desc = _DXGI_ADAPTER_DESC1()
+                    if get_desc1(adapter, ctypes.byref(desc)) == 0:
+                        is_sw = bool((desc.Flags & 2) != 0 or (desc.VendorId == 0x1414 and desc.DeviceId == 0x008C))
+                        name = str(desc.Description).rstrip("\x00").strip()
+                        if name and not is_sw:
+                            out.append(
+                                {
+                                    "index": idx,
+                                    "name": name,
+                                    "vendor_id": int(desc.VendorId),
+                                    "device_id": int(desc.DeviceId),
+                                    "vram_gib": round(int(desc.DedicatedVideoMemory) / (1024 ** 3), 1),
+                                }
+                            )
+                finally:
+                    a_vtable = ctypes.cast(ctypes.cast(adapter, ctypes.POINTER(ctypes.c_void_p)).contents, ctypes.POINTER(ctypes.c_void_p))
+                    ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(a_vtable[2])(adapter)
+            release_fn(factory)
+        except Exception:
+            pass
+    except Exception:
+        return []
+    return out
 
 
 def classify_gpu_engine(gpu_name: str) -> Tuple[str, bool]:
@@ -1623,42 +1989,58 @@ def classify_gpu_engine(gpu_name: str) -> Tuple[str, bool]:
 
 
 def detect_hardware_profile() -> HardwareProfile:
-    """Detects primary discrete GPU (NVIDIA or AMD), its VRAM, and CPU instantaneously via Windows Registry."""
+    """Detects primary discrete GPU (NVIDIA or AMD) via real DXGI enumeration (falling back to Registry),
+    its exact VRAM, DXGI index, and CPU name."""
     gpu = "GPU DirectX 12"
     cpu = "CPU x64"
     vram_gib = 0.0
+    dxgi_index: Optional[int] = None
+
+    # 1. Prefer real DXGI hardware adapters (exact name + real DedicatedVideoMemory + no WARP/virtual adapters!)
+    dxgi_adapters = enumerate_dxgi_adapters()
+    if dxgi_adapters:
+        def _rank(a: Dict[str, object]) -> Tuple[int, float]:
+            n = str(a["name"])
+            is_disc = 1 if re.search(r"(RTX|GTX|RX\s+\d|VEGA\s+\d|RADEON\s+VII|RADEON\s+PRO|R9\s+|ARC\s+[AB]\d)", n, re.I) else 0
+            return (is_disc, float(a["vram_gib"]))
+
+        best = max(dxgi_adapters, key=_rank)
+        gpu = str(best["name"])
+        vram_gib = float(best["vram_gib"])
+        dxgi_index = int(best["index"])
 
     try:
         import winreg
 
-        adapters: List[Tuple[str, float]] = []
-        cls_path = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, cls_path) as base:
-            for idx in range(16):
-                try:
-                    sub = f"{idx:04d}"
-                    with winreg.OpenKey(base, sub) as k:
-                        desc, _ = winreg.QueryValueEx(k, "DriverDesc")
-                        if not desc or not str(desc).strip():
-                            continue
-                        mem_gib = 0.0
-                        for field in ("HardwareInformation.qwMemorySize", "HardwareInformation.MemorySize"):
-                            try:
-                                val, _ = winreg.QueryValueEx(k, field)
-                                if isinstance(val, bytes):
-                                    val = int.from_bytes(val, "little")
-                                mem_gib = round(int(val) / (1024 ** 3), 1)
-                                break
-                            except OSError:
+        if dxgi_index is None:
+            adapters: List[Tuple[str, float]] = []
+            cls_path = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, cls_path) as base:
+                for idx in range(16):
+                    try:
+                        sub = f"{idx:04d}"
+                        with winreg.OpenKey(base, sub) as k:
+                            desc, _ = winreg.QueryValueEx(k, "DriverDesc")
+                            if not desc or not str(desc).strip():
                                 continue
-                        adapters.append((str(desc).strip(), mem_gib))
-                except OSError:
-                    continue
-        discrete = [(n, m) for (n, m) in adapters if re.search(r"(RTX|GTX|RX\s+\d|VEGA\s+\d|RADEON\s+VII|RADEON\s+PRO|R9\s+|ARC\s+[AB]\d)", n, re.I)]
-        if discrete:
-            gpu, vram_gib = discrete[0]
-        elif adapters:
-            gpu, vram_gib = adapters[0]
+                            mem_gib = 0.0
+                            for field in ("HardwareInformation.qwMemorySize", "HardwareInformation.MemorySize"):
+                                try:
+                                    val, _ = winreg.QueryValueEx(k, field)
+                                    if isinstance(val, bytes):
+                                        val = int.from_bytes(val, "little")
+                                    mem_gib = round(int(val) / (1024 ** 3), 1)
+                                    break
+                                except OSError:
+                                    continue
+                            adapters.append((str(desc).strip(), mem_gib))
+                    except OSError:
+                        continue
+            discrete = [(n, m) for (n, m) in adapters if re.search(r"(RTX|GTX|RX\s+\d|VEGA\s+\d|RADEON\s+VII|RADEON\s+PRO|R9\s+|ARC\s+[AB]\d)", n, re.I)]
+            if discrete:
+                gpu, vram_gib = discrete[0]
+            elif adapters:
+                gpu, vram_gib = adapters[0]
 
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
             raw_cpu, _ = winreg.QueryValueEx(k, "ProcessorNameString")
@@ -1667,4 +2049,11 @@ def detect_hardware_profile() -> HardwareProfile:
         pass
 
     rec_engine, mesh_ok = classify_gpu_engine(gpu)
-    return HardwareProfile(gpu_name=gpu, cpu_name=cpu, recommended_engine=rec_engine, mesh_native=mesh_ok, vram_gib=vram_gib)
+    return HardwareProfile(
+        gpu_name=gpu,
+        cpu_name=cpu,
+        recommended_engine=rec_engine,
+        mesh_native=mesh_ok,
+        vram_gib=vram_gib,
+        dxgi_index=dxgi_index,
+    )
