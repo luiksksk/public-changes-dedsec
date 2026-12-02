@@ -7,8 +7,12 @@ from pathlib import Path
 
 from core import (
     DEFAULT_CACHE_DIR,
+    DEFAULT_POTATO_EXE,
+    DEFAULT_POTATO_SETTINGS_SRC,
     DEFAULT_RX580_EXE,
     DEFAULT_RX580_FFX_DIR,
+    ENGINE_PRESETS,
+    POTATO_PRESETS,
     LauncherConfig,
     PreloadProgress,
     backup_saves,
@@ -456,6 +460,132 @@ class EngineDeckTests(unittest.TestCase):
             self.assertTrue((scid / "Player~abc" / "v1" / "manifest").exists())
             # User settings.xml preserved!
             self.assertEqual(settings_p.read_text(encoding="utf-8"), "<keep-my-settings/>")
+
+    def test_potato_mode_all_engines_xml_backup_and_binary_routing(self) -> None:
+        # 1. Every engine exposes 4 presets including its dedicated Potato preset
+        for eng, pkey in (("nvidia", "potato"), ("amd_rdna", "rdna_potato"), ("amd_rx580", "rx580_potato")):
+            self.assertEqual(len(ENGINE_PRESETS[eng]), 4)
+            self.assertIn(pkey, ENGINE_PRESETS[eng])
+            self.assertIn(pkey, POTATO_PRESETS)
+
+        # 2. NVIDIA Potato on 8 GB RAM + 12 GB RTX 3060 emits exact verified v22-potato recipe & routes to bin-v22-potato
+        nv = LauncherConfig(engine="nvidia")
+        nv.apply_preset("potato")
+        self.assertTrue(nv.is_potato_preset())
+        nv_env = build_victory_env(
+            nv,
+            base_env={},
+            detected_vram_gib=12.0,
+            detected_gpu_name="NVIDIA GeForce RTX 3060",
+            detected_ram_gib=8.0,
+        )
+        for k, expected in (
+            ("VICTORY_LOW_MEM", "potato"),
+            ("VICTORY_XMEM_PAGE_FILES", "1"),
+            ("VICTORY_CARD_CPU_FILE", "1"),
+            ("VICTORY_WS_TRIM_WATCHDOG", "1"),
+            ("VICTORY_WS_TRIM_MB", "3200"),
+            ("VICTORY_WS_TRIM_COOLDOWN_S", "2"),
+            ("VICTORY_COMMIT_GROWTH", "0"),
+            ("VICTORY_COMMIT_FLOOR_MB", "2048"),
+            ("VICTORY_LEVELS_ON_DEMAND", "1"),
+            ("VICTORY_POOL_SMALL", "1"),
+            ("VICTORY_SAMPLED_EVICT", "1"),
+            ("VICTORY_SLOT_EVICT", "1"),
+            ("VICTORY_SWEEP_ASIDE", "0"),
+            ("VICTORY_WINDOW_GROW", "0"),
+            ("VICTORY_SPARE_BLOCKS", "0"),
+            ("VICTORY_DYNAMIC_SLOTS", "65536"),
+            ("VICTORY_TEXTURE_MAX", "64"),
+            ("VICTORY_TEXTURE_SOFT_MB", "256"),
+            ("VICTORY_CARD_ALL", "1"),
+            ("VICTORY_CARD_BUFFERS_MB", "1792"),
+            ("VICTORY_CARD_WINDOWS_MB", "1408"),
+            ("VICTORY_WINDOWS_BAR_MB", "2816"),
+            ("VICTORY_TEXTURE_ROOM_PERCENT", "74"),
+            ("VICTORY_PIPELINE_WORKERS", "1"),
+            ("VICTORY_DSTORAGE_WORKERS", "4"),
+            ("VICTORY_WINDOW_MAX", "1280x720"),
+        ):
+            self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
+        if DEFAULT_POTATO_EXE.exists():
+            self.assertEqual(nv.active_exe(), str(DEFAULT_POTATO_EXE))
+
+        # 3. NVIDIA Potato adapts VRAM caps cleanly for 4-6 GB GPUs (e.g. RTX 2060 6GB / GTX 1650 4GB)
+        nv_4gb = build_victory_env(
+            nv,
+            base_env={},
+            detected_vram_gib=4.0,
+            detected_gpu_name="NVIDIA GeForce GTX 1650",
+            detected_ram_gib=8.0,
+        )
+        self.assertEqual(nv_4gb["VICTORY_CARD_BUFFERS_MB"], "512")
+        self.assertEqual(nv_4gb["VICTORY_CARD_WINDOWS_MB"], "512")
+        self.assertEqual(nv_4gb["VICTORY_WINDOWS_BAR_MB"], "512")
+        self.assertEqual(nv_4gb["VICTORY_SEND_BAR"], "0")
+
+        # 4. AMD RDNA2+ Potato enables low-RAM stack + PORT_CONSTANTS=1 + DLSS=0
+        rdna = LauncherConfig()
+        rdna.set_engine("amd_rdna")
+        rdna.apply_preset("rdna_potato")
+        rdna_env = build_victory_env(rdna, base_env={}, detected_vram_gib=8.0, detected_gpu_name="AMD Radeon RX 6600", detected_ram_gib=8.0)
+        self.assertEqual(rdna_env["VICTORY_DLSS"], "0")
+        self.assertEqual(rdna_env["VICTORY_PORT_CONSTANTS"], "1")
+        self.assertEqual(rdna_env["VICTORY_LOW_MEM"], "potato")
+        self.assertEqual(rdna_env["VICTORY_XMEM_PAGE_FILES"], "1")
+        self.assertEqual(rdna_env["VICTORY_CARD_BUFFERS_MB"], "1024")
+
+        # 5. AMD RX 580 / 4 GB MacBook Pro (Radeon Pro 5300M) Potato clamps L0 to 1024 MiB, mip_drop=3, audio off
+        self.assertEqual(classify_gpu_engine("AMD Radeon Pro 5300M"), ("amd_rx580", False))
+        rx_p = LauncherConfig(rx580_exe=r"C:\nonexistent-simo\victory-rx580.exe")
+        rx_p.set_engine("amd_rx580")
+        rx_p.apply_preset("rx580_potato")
+        rx_p_env = build_victory_env(
+            rx_p,
+            base_env={},
+            detected_vram_gib=4.0,
+            detected_gpu_name="AMD Radeon Pro 5300M",
+            detected_ram_gib=16.0,
+        )
+        self.assertEqual(rx_p_env["VICTORY_ADAPTER"], "AMD Radeon Pro 5300M")
+        self.assertEqual(rx_p_env["VICTORY_D3D12_ADAPTER"], "AMD Radeon Pro 5300M")
+        self.assertEqual(rx_p_env["VICTORY_L0_MAX_MB"], "1024")
+        self.assertEqual(rx_p_env["VICTORY_TEXTURE_KEEP"], "1")
+        self.assertEqual(rx_p_env["VICTORY_LEVELS_ON_DEMAND"], "1")
+        self.assertEqual(rx_p_env["VICTORY_AUDIO"], "off")
+        self.assertEqual(rx_p_env["VICTORY_WINDOW_MAX"], "1280x720")
+
+        # 6. Potato XML staging backs up original settings.xml and restores it cleanly upon switching back!
+        self.assertTrue(DEFAULT_POTATO_SETTINGS_SRC.exists())
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg = LauncherConfig(
+                engine="nvidia",
+                preset="nitido",
+                data_dir=str(root / "perfil"),
+                cache_dir=str(root / "cache"),
+                victory_exe=str(root / "bin-v21" / "victory.exe"),
+                potato_exe=str(root / "bin-v22-potato" / "victory.exe"),
+            )
+            settings_p = root / "perfil" / "7952987A" / "storage" / "settings" / "settings.xml"
+            settings_p.parent.mkdir(parents=True, exist_ok=True)
+            settings_p.write_text("<user-original-settings/>", encoding="utf-8")
+
+            # Enter Potato -> original backed up and OptiJuegos XML applied
+            cfg.apply_preset("potato")
+            notes = ensure_seeded_dirs(cfg)
+            self.assertTrue(any("Potato" in n for n in notes))
+            bak_p = settings_p.with_name("settings.xml.pre-potato.bak")
+            self.assertTrue(bak_p.exists())
+            self.assertEqual(bak_p.read_text(encoding="utf-8"), "<user-original-settings/>")
+            self.assertNotEqual(settings_p.read_text(encoding="utf-8"), "<user-original-settings/>")
+
+            # Leave Potato -> original settings.xml automatically restored!
+            cfg.apply_preset("nitido")
+            notes2 = ensure_seeded_dirs(cfg)
+            self.assertTrue(any("restaurado" in n for n in notes2))
+            self.assertFalse(bak_p.exists())
+            self.assertEqual(settings_p.read_text(encoding="utf-8"), "<user-original-settings/>")
 
 
 if __name__ == "__main__":

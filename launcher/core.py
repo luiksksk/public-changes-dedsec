@@ -81,6 +81,11 @@ DEFAULT_NVIDIA_EXE = _first_existing(
     LAB_DIR / "bin-v19-pgo" / "victory.exe",
     fallback=APP_ROOT / "bin-v21-pgo" / "victory.exe",
 )
+DEFAULT_POTATO_EXE = _first_existing(
+    APP_ROOT / "bin-v22-potato" / "victory.exe",
+    LAB_DIR / "bin-v22-potato" / "victory.exe",
+    fallback=DEFAULT_NVIDIA_EXE,
+)
 DEFAULT_RX580_EXE = _first_existing(
     APP_ROOT / "bin-amd-rx580" / "victory-rx580.exe",
     LAB_DIR / "bin-amd-rx580" / "victory-rx580.exe",
@@ -135,6 +140,12 @@ DEFAULT_SETTINGS_SRC = _first_existing(
     LAB_DIR / "perf-profiles" / "settings-perfil25-competitivo.xml",
     fallback=APP_ROOT / "perf-profiles" / "settings-perfil25-competitivo.xml",
 )
+DEFAULT_POTATO_SETTINGS_SRC = _first_existing(
+    APP_ROOT / "perf-profiles" / "settings-optijuegos-lowram.xml",
+    LAB_DIR / "perf-profiles" / "settings-optijuegos-lowram.xml",
+    fallback=APP_ROOT / "perf-profiles" / "settings-optijuegos-lowram.xml",
+)
+POTATO_PRESETS = frozenset({"potato", "rdna_potato", "rx580_potato"})
 DEFAULT_SKIP_FILE = _first_existing(
     APP_ROOT / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
     LAB_DIR / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
@@ -266,6 +277,21 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_vehicle_lod": "off",
             "rage_foliage_turbo": False,
         },
+        "potato": {
+            "label": "POTATO 8GB",
+            "subtitle": "720p · 8GB RAM · Baixo PF",
+            "dlss_mode": "ultraperformance",
+            "dlss_preset": "k",
+            "framegen": "off",
+            "console": "series-s",
+            "fps_max": "60",
+            "rage_low_shadows": "2",
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.25",
+            "rage_small_cull": "4.5",
+            "rage_vehicle_lod": "2.0",
+            "rage_foliage_turbo": True,
+        },
     },
     "amd_rdna": {
         "equilibrado": {
@@ -291,6 +317,20 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "fsr",
             "console": "series-s",
             "fps_max": "60",
+        },
+        "rdna_potato": {
+            "label": "POTATO 8GB",
+            "subtitle": "720p · 8GB RAM · Baixo PF",
+            "amd_vram_safe": True,
+            "framegen": "off",
+            "console": "series-s",
+            "fps_max": "60",
+            "rage_low_shadows": "2",
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.25",
+            "rage_small_cull": "4.5",
+            "rage_vehicle_lod": "2.0",
+            "rage_foliage_turbo": True,
         },
     },
     "amd_rx580": {
@@ -321,6 +361,18 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rx580_force_fallback": True,
             "console": "series-s",
         },
+        "rx580_potato": {
+            "label": "POTATO 4GB",
+            "subtitle": "720p · 8GB RAM · 4GB VRAM",
+            "rx580_fsr": "ultra-performance",
+            "rx580_output": "1280x720",
+            "rx580_mip_drop": 3,
+            "rx580_audio_off": True,
+            "rx580_force_fallback": True,
+            "rx580_quality_cut": True,
+            "rx580_sun_shadow": False,
+            "console": "series-s",
+        },
     },
 }
 
@@ -331,6 +383,7 @@ class LauncherConfig:
     preset: str = "nitido"
     game_dir: str = str(DEFAULT_GAME_DIR)
     victory_exe: str = str(DEFAULT_NVIDIA_EXE)
+    potato_exe: str = str(DEFAULT_POTATO_EXE)
     amd_rdna_exe: str = str(DEFAULT_NVIDIA_EXE)  # defaults to v19 (or user can point to RAZDA4A_XEN.exe)
     rx580_exe: str = str(DEFAULT_RX580_EXE)
     data_dir: str = str(DEFAULT_DATA_DIR)
@@ -403,9 +456,14 @@ class LauncherConfig:
     github_branch: str = "main"
     github_token: str = ""
 
+    def is_potato_preset(self) -> bool:
+        return self.preset in POTATO_PRESETS
+
     def active_exe(self) -> str:
         if self.engine == "amd_rx580":
             return self.rx580_exe
+        if self.is_potato_preset() and self.potato_exe and Path(self.potato_exe).exists():
+            return self.potato_exe
         if self.engine == "amd_rdna":
             return self.amd_rdna_exe
         return self.victory_exe
@@ -864,6 +922,27 @@ def build_victory_env(
             env["VICTORY_IME_ENGLISH"] = "1"
         if cfg.rx580_audio_off:
             env["VICTORY_AUDIO"] = "off"
+        if cfg.is_potato_preset():
+            # Modo Potato 4GB/8GB RAM for RX 580, Radeon Pro 5300M (MacBook), Vega & GTX 10
+            env.update(
+                {
+                    "VICTORY_LOW_MEM": "potato",
+                    "VICTORY_L0_MAX_MB": "1024",
+                    "VICTORY_POOL_SPARE_BLOCKS": "1",
+                    "VICTORY_POOL_STAGING_BLOCKS": "1",
+                    "VICTORY_RIPE_BLOCKS": "0",
+                    "VICTORY_TEXTURE_KEEP": "1",
+                    "VICTORY_TEXTURE_MAX": "256",
+                    "VICTORY_LEVELS_ON_DEMAND": "1",
+                    "VICTORY_CARD_ROOM_FOR_TARGETS_MB": "256",
+                    "VICTORY_MESH_SLOT_MB": "16",
+                    "VICTORY_THIN_THREADS": "2",
+                    "VICTORY_WS_TRIM_MB": "2560",
+                    "VICTORY_WS_TRIM_COOLDOWN_S": "5",
+                    "VICTORY_WINDOW_MAX": "1280x720",
+                    "VICTORY_SWAPCHAIN_MAX": "1280x720",
+                }
+            )
         if hdd_active:
             env["VICTORY_DSTORAGE_HDD"] = "1"
             env["VICTORY_DSTORAGE_IO_CONCURRENCY"] = "1"
@@ -1161,6 +1240,72 @@ def build_victory_env(
             env["VICTORY_DLSS_PRESET"] = cfg.dlss_preset
         if cfg.framegen == "fsr" and has_ffx:
             env["VICTORY_FIDELITYFX_DIR"] = str(ffx_dir)
+
+    if cfg.is_potato_preset():
+        # Verified VIctory v22-potato recipe (proven in 8 GB physical RAM on both Prison & Open World Jason:
+        # Working Set 1.3-3.2 GiB, Private Commit 13.5-15.3 GiB, C:\pagefile.sys max 1.80 GiB, 0 pagefile growth!)
+        tiny_ram = ram_gib <= 10.5
+        if vram_tier == "6gb":
+            p_buf, p_win, p_bar, p_room, p_send_bar = "512", "512", "512", "70", "0"
+        elif vram_tier == "8gb":
+            p_buf, p_win, p_bar, p_room, p_send_bar = "1024", "768", "1280", "72", "1"
+        else:
+            p_buf, p_win, p_bar, p_room, p_send_bar = "1792", "1408", "2816", "74", "1"
+        env.update(
+            {
+                "VICTORY_LOW_MEM": "potato",
+                "VICTORY_XMEM_PAGE_FILES": "1",
+                "VICTORY_CARD_CPU_LAZY": "1",
+                "VICTORY_CARD_CPU_FILE": "1",
+                "VICTORY_CARD_CPU_HEAP": "0",
+                "VICTORY_WS_TRIM_WATCHDOG": "1",
+                "VICTORY_WS_TRIM_MB": "3200" if tiny_ram else "2560",
+                "VICTORY_WS_TRIM_COOLDOWN_S": "2",
+                "VICTORY_COMMIT_GROWTH": "0",
+                "VICTORY_COMMIT_FLOOR_MB": "2048",
+                "VICTORY_MEMORY_FLOOR_MB": "512",
+                "VICTORY_COMPILE_MEMORY": "1",
+                "VICTORY_LEVELS_ON_DEMAND": "1",
+                "VICTORY_POOL_SMALL": "1",
+                "VICTORY_SAMPLED_EVICT": "1",
+                "VICTORY_SLOT_EVICT": "1",
+                "VICTORY_SWEEP_ASIDE": "0",
+                "VICTORY_WINDOW_GROW": "0",
+                "VICTORY_SPARE_BLOCKS": "0",
+                "VICTORY_RIPE_BLOCKS": "0",
+                "VICTORY_KEEP_FREED": "0",
+                "VICTORY_SPARE_SCALE": "1",
+                "VICTORY_LIST_LAZY": "1",
+                "VICTORY_LIST_POOL_IDLE_S": "5",
+                "VICTORY_ALLOCATOR_TRIM": "1",
+                "VICTORY_ALLOCATOR_TRIM_S": "10",
+                "VICTORY_BUFFERS_AHEAD": "0",
+                "VICTORY_UPLOAD_AHEAD": "0",
+                "VICTORY_PRELUDE_AHEAD": "0",
+                "VICTORY_PRELUDE_UPLOADS": "0",
+                "VICTORY_UPLOAD_POOL_MB": "8",
+                "VICTORY_LOWSPEC_SNAPSHOT_MB": "16",
+                "VICTORY_EXACT_POOL_MB": "8",
+                "VICTORY_BURY_LAG": "4",
+                "VICTORY_DYNAMIC_SLOTS": "65536",
+                "VICTORY_TEXTURE_MAX": "64" if (tiny_ram or vram_tier == "6gb") else "128",
+                "VICTORY_TEXTURE_SOFT_MB": "256" if (tiny_ram or vram_tier == "6gb") else "512",
+                "VICTORY_TEXTURE_KEEP": "0",
+                "VICTORY_TEXTURE_ROOM_PERCENT": p_room,
+                "VICTORY_CARD_ALL": "1",
+                "VICTORY_CARD_BUFFERS_MB": p_buf,
+                "VICTORY_CARD_WINDOWS_MB": p_win,
+                "VICTORY_WINDOWS_BAR_MB": p_bar,
+                "VICTORY_SEND_BAR": p_send_bar,
+                "VICTORY_PIPELINE_WORKERS": "1",
+                "VICTORY_DSTORAGE_WORKERS": "4",
+                "VICTORY_DSTORAGE_BUFFER_BUDGET": "32",
+                "VICTORY_DSTORAGE_RAM_CACHE_MB": "0",
+                "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "32",
+                "VICTORY_DSTORAGE_STAGING_MB": "32",
+                "VICTORY_WINDOW_MAX": "1280x720",
+            }
+        )
     return env
 
 
@@ -1265,12 +1410,28 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
             shutil.copytree(DEFAULT_CACHE_SRC, cache_dir, dirs_exist_ok=True)
             notes.append("Cache NVIDIA pré-aquecido restaurado.")
 
-    # Only seed settings.xml on first run so in-game user tweaks are NEVER overwritten!
+    # Seed settings.xml safely: apply OptiJuegos low-RAM XML in Potato mode (with automatic one-time backup
+    # and clean restore when leaving Potato mode), while never overwriting user edits on standard presets!
     settings_dst = data_dir / "7952987A" / "storage" / "settings" / "settings.xml"
-    if DEFAULT_SETTINGS_SRC.exists() and not settings_dst.exists():
+    settings_bak = settings_dst.with_name("settings.xml.pre-potato.bak")
+    if cfg.is_potato_preset() and DEFAULT_POTATO_SETTINGS_SRC.exists():
         settings_dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(DEFAULT_SETTINGS_SRC, settings_dst)
-        notes.append("Perfil inicial settings.xml aplicado.")
+        if settings_dst.exists() and not settings_bak.exists():
+            shutil.copy2(settings_dst, settings_bak)
+        shutil.copy2(DEFAULT_POTATO_SETTINGS_SRC, settings_dst)
+        notes.append("Modo Potato: settings-optijuegos-lowram.xml aplicado.")
+    else:
+        if settings_bak.exists():
+            shutil.copy2(settings_bak, settings_dst)
+            try:
+                settings_bak.unlink()
+            except OSError:
+                pass
+            notes.append("settings.xml original restaurado ao sair do Modo Potato.")
+        elif DEFAULT_SETTINGS_SRC.exists() and not settings_dst.exists():
+            settings_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(DEFAULT_SETTINGS_SRC, settings_dst)
+            notes.append("Perfil inicial settings.xml aplicado.")
     return notes
 
 

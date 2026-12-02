@@ -63,6 +63,7 @@
 /perf-profiles/*
 !/perf-profiles/skip-perfil25-competitivo-v18.txt
 !/perf-profiles/settings-perfil25-competitivo.xml
+!/perf-profiles/settings-optijuegos-lowram.xml
 !/launcher/
 /launcher/*
 !/launcher/app.py

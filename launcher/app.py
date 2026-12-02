@@ -36,6 +36,7 @@ from core import (
     ENGINE_META,
     ENGINE_PRESETS,
     LAB_DIR,
+    POTATO_PRESETS,
     HardwareProfile,
     LauncherConfig,
     PreloadProgress,
@@ -352,21 +353,21 @@ class VictoryEngineDeckApp:
         # ==================== ROW 1 LEFT: PROFILE & GAME FOLDER ====================
         self.canvas.create_text(274, 94, anchor="w", text="PERFIL DE DESEMPENHO E PASTA DO JOGO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
         self.preset_buttons: List[DeckButton] = []
-        for idx in range(3):
-            bx = 274 + idx * 136
+        for idx in range(4):
+            bx = 274 + idx * 102
             self.preset_buttons.append(
                 DeckButton(
                     self.canvas,
                     bx,
                     110,
-                    130,
+                    97,
                     48,
                     f"PRESET {idx + 1}",
                     (22, 30, 46),
                     (22, 30, 46),
                     command=lambda i=idx: self._select_preset_index(i),
                     radius=8,
-                    font_size=9,
+                    font_size=8,
                     subtitle="...",
                 )
             )
@@ -582,34 +583,41 @@ class VictoryEngineDeckApp:
                     left_bar=None,
                 )
 
-        # Update 3 preset tabs for active engine
+        # Update 4 preset tabs for active engine (including dedicated Modo Potato)
         presets = ENGINE_PRESETS[eng]
         for idx, (pkey, pdata) in enumerate(presets.items()):
             btn = self.preset_buttons[idx]
+            is_potato_btn = pkey in POTATO_PRESETS
+            card_acc = (245, 158, 11) if is_potato_btn else acc
             if self.cfg.preset == pkey:
                 btn.set_style(
                     str(pdata["label"]),
-                    (24, 38, 56),
-                    (30, 50, 72),
+                    (46, 34, 18) if is_potato_btn else (24, 38, 56),
+                    (62, 44, 22) if is_potato_btn else (30, 50, 72),
                     subtitle=str(pdata["subtitle"]),
-                    outline=(*acc, 240),
+                    outline=(*card_acc, 240),
                     text_color=(255, 255, 255),
-                    sub_color=acc,
+                    sub_color=card_acc,
                 )
             else:
                 btn.set_style(
                     str(pdata["label"]),
-                    (18, 24, 36),
-                    (18, 24, 36),
+                    (26, 22, 16) if is_potato_btn else (18, 24, 36),
+                    (26, 22, 16) if is_potato_btn else (18, 24, 36),
                     subtitle=str(pdata["subtitle"]),
-                    outline=(42, 56, 80, 190),
-                    text_color=(192, 204, 222),
-                    sub_color=(122, 136, 160),
+                    outline=(140, 96, 30, 190) if is_potato_btn else (42, 56, 80, 190),
+                    text_color=(245, 210, 150) if is_potato_btn else (192, 204, 222),
+                    sub_color=(180, 140, 82) if is_potato_btn else (122, 136, 160),
                 )
 
         # Game dir & active profile summary
         self.canvas.itemconfigure(self.txt_game_dir, text=_short_path(self.cfg.game_dir, 40))
-        if eng == "nvidia":
+        if self.cfg.is_potato_preset():
+            if eng == "amd_rx580":
+                summary = "MODO POTATO 4GB · 720p · 8GB RAM · L0 1GB · MipDrop 3 · Low Pagefile"
+            else:
+                summary = "MODO POTATO 8GB · v22 LowMem · Sparse PageFiles · LOD On-Demand · 720p"
+        elif eng == "nvidia":
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
             if self.cfg.framegen == "dlss":
                 fg = f"DLSS FG {self.cfg.framegen_mult}x"
