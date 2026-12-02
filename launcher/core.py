@@ -1299,17 +1299,24 @@ def build_victory_env(
             env["VICTORY_FIDELITYFX_DIR"] = str(ffx_dir)
 
     if cfg.is_potato_preset():
-        # Verified VIctory v22 Nuclear Potato + CPU Turbo ("Modo Calculadora / Versao Bosta Maxima", x86-64-v3)
-        # recipe, proven live in 8 GB physical RAM on BOTH Open World Jason (Exp 26c/28: 16.8-19.5 NATIVE / 31-32 peak,
-        # CPU 66-88%, SUB 35 ms, DROP 0, 4.0 GiB free RAM, 1,569-1,613 MiB PF) and Prison (Exp 29: 16.9 FPS 5s / 26 peak,
-        # CPU 66-72%, SUB 31 ms, 3.7 GiB free RAM, 1,774 MiB PF, + live F4 Mod & Turbo Menu!).
+        # Verified VIctory v22-PGO Nuclear Potato + Onda 17 Frametime Smoothness recipe,
+        # proven live in 8 GB physical RAM (RTX 3060 12 GB + Ryzen 5 5600GT) on BOTH:
+        #   - Open World Jason (exp46-final-pgo-mundo): 14.03 FPS 60s / 17.1-17.8 NATIVE HUD,
+        #     1% low 9 FPS (was 2 FPS), p95 85.1-87.1 ms (-62%), >100ms 3.9-5.2% (-88%),
+        #     SUB 30-31 ms, GPU 58-61%, 2.8-4.0 GiB FREE RAM, pf_cur max 1,559 MiB, 0 3D trims.
+        #   - Prison Lucia (exp47-final-pgo-prisao): 15.40 FPS 60s / 18.2 NATIVE HUD,
+        #     1% low 10 FPS, p95 78.6-80.2 ms, 14/15 final seconds with 0 frames >100 ms,
+        #     FREE 3.1 GiB, pf_cur max 1,761 MiB.
         tiny_ram = ram_gib <= 10.5
         if vram_tier == "6gb":
-            p_buf, p_win, p_bar, p_room, p_send_bar = "512", "512", "512", "70", "0"
+            p_buf, p_win, p_bar, p_room, p_send_spare, p_buf_pool = "512", "512", "512", "70", "48", "24"
         elif vram_tier == "8gb":
-            p_buf, p_win, p_bar, p_room, p_send_bar = "1024", "640", "1280", "70", "1"
+            p_buf, p_win, p_bar, p_room, p_send_spare, p_buf_pool = "1024", "640", "1280", "70", "64", "32"
         else:
-            p_buf, p_win, p_bar, p_room, p_send_bar = "1536", "768", "2048", "70", "1"
+            p_buf, p_win, p_bar, p_room, p_send_spare, p_buf_pool = "1536", "768", "3584", "70", "96", "48"
+        # Place XMem sparse page files on the fastest SSD/NVMe (eff_stream_dir/xmem-pages),
+        # eliminating SATA/HDD 300-375 ms refresh_front spikes (-33x in exp45b/exp46).
+        xmem_page_val = str(Path(eff_stream_dir) / "xmem-pages") if eff_stream_dir else "1"
         env.pop("VICTORY_LOW_SHADOWS", None)
         potato_skip_posix = str(DEFAULT_POTATO_SKIP_FILE).replace("\\", "/")
         env.update(
@@ -1325,16 +1332,16 @@ def build_victory_env(
                 "VICTORY_MAX_ANISO": "1",
                 "VICTORY_AMBIENT": "0.6",
                 "VICTORY_PROCESS_MEMORY": "0",
-                "VICTORY_XMEM_PAGE_FILES": "1",
+                "VICTORY_XMEM_PAGE_FILES": xmem_page_val,
                 "VICTORY_CARD_CPU_LAZY": "1",
-                "VICTORY_CARD_CPU_FILE": "1",
-                "VICTORY_CARD_CPU_HEAP": "0",
+                "VICTORY_CARD_CPU_FILE": "0",
+                "VICTORY_CARD_CPU_HEAP": "1",
                 "VICTORY_WS_TRIM_WATCHDOG": "1",
                 "VICTORY_WS_TRIM_MB": "3600" if tiny_ram else "2560",
-                "VICTORY_WS_TRIM_3D_MB": "1800",
+                "VICTORY_WS_TRIM_3D_MB": "1400",
                 "VICTORY_WS_TRIM_COOLDOWN_S": "2",
                 "VICTORY_COMMIT_GROWTH": "0",
-                "VICTORY_COMMIT_FLOOR_MB": "2048",
+                "VICTORY_COMMIT_FLOOR_MB": "1536",
                 "VICTORY_MEMORY_FLOOR_MB": "512",
                 "VICTORY_COMPILE_MEMORY": "1",
                 "VICTORY_LEVELS_ON_DEMAND": "0",
@@ -1348,38 +1355,52 @@ def build_victory_env(
                 "VICTORY_KEEP_FREED": "0",
                 "VICTORY_SPARE_SCALE": "1",
                 "VICTORY_LIST_LAZY": "1",
-                "VICTORY_LIST_POOL_IDLE_S": "15",
-                "VICTORY_CARD_WINDOWS_IDLE_MS": "15000",
-                "VICTORY_BUFFER_COPY_IDLE_S": "15",
+                "VICTORY_LIST_POOL_IDLE_S": "30",
+                "VICTORY_CARD_WINDOWS_IDLE_MS": "30000",
+                "VICTORY_BUFFER_COPY_IDLE_S": "30",
                 "VICTORY_ALLOCATOR_TRIM": "1",
-                "VICTORY_ALLOCATOR_TRIM_S": "25",
+                "VICTORY_ALLOCATOR_TRIM_S": "30",
                 "VICTORY_BUFFERS_AHEAD": "0",
-                "VICTORY_UPLOAD_AHEAD": "0",
-                "VICTORY_PRELUDE_AHEAD": "0",
+                "VICTORY_UPLOAD_AHEAD": "1",
+                "VICTORY_PRELUDE_AHEAD": "1",
                 "VICTORY_PRELUDE_UPLOADS": "0",
-                "VICTORY_UPLOAD_POOL_MB": "8",
+                "VICTORY_UPLOAD_POOL_MB": "16",
                 "VICTORY_LOWSPEC_SNAPSHOT_MB": "16",
-                "VICTORY_EXACT_POOL_MB": "8",
+                "VICTORY_EXACT_POOL_MB": "16",
                 "VICTORY_BURY_LAG": "4",
                 "VICTORY_DYNAMIC_SLOTS": "65536",
                 "VICTORY_TEXTURE_SOFT_MB": "768" if vram_tier != "6gb" else "384",
                 "VICTORY_TEXTURE_KEEP": "0",
                 "VICTORY_TEXTURE_ROOM_PERCENT": p_room,
+                "VICTORY_TEXTURE_HASH_EVERY": "64",
+                "VICTORY_HEAP_RECHECK": "0",
+                "VICTORY_TEXTURE_CATCHUP": "0",
+                "VICTORY_TEXTURE_SAME": "0",
+                "VICTORY_TEXSPK_PASS_MS": "2",
+                "VICTORY_TEXTURE_STAGE_MS": "2",
+                "VICTORY_WAIT_RESIDENT": "textures",
+                "VICTORY_RESIDENCY_HIGH": "1",
                 "VICTORY_CARD_ALL": "0",
                 "VICTORY_CARD_BUFFERS_MB": p_buf,
                 "VICTORY_CARD_WINDOWS_MB": p_win,
                 "VICTORY_WINDOWS_BAR_MB": p_bar,
-                "VICTORY_SEND_BAR": p_send_bar,
-                "VICTORY_PIPELINE_WORKERS": "1",
+                "VICTORY_SEND_BAR": "0",
+                "VICTORY_SEND_SPARE_MB": p_send_spare,
+                "VICTORY_BUFFER_POOL": "1",
+                "VICTORY_BUFFER_POOL_MB": p_buf_pool,
+                "VICTORY_PIPELINE_WORKERS": "2",
                 "VICTORY_DSTORAGE_WORKERS": "4",
                 "VICTORY_DSTORAGE_BUFFER_BUDGET": "32",
-                "VICTORY_DSTORAGE_RAM_CACHE_MB": "0",
-                "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "32",
+                "VICTORY_DSTORAGE_RAM_CACHE_MB": "32",
+                "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "64",
                 "VICTORY_DSTORAGE_STAGING_MB": "32",
+                "VICTORY_THREADS_BY_CORES": "1",
+                "VICTORY_SUBMIT_CORE_ALONE": "0",
+                "VICTORY_SUBMIT_SPLIT": "0",
                 "VICTORY_THIN_THREADS": "4",
                 "VICTORY_WIDE_THREADS": "4",
+                "VICTORY_LAND_THREADS": "3",
                 "VICTORY_HELPER_PRIORITY": "1",
-                "VICTORY_SUBMIT_SPLIT": "1",
                 "VICTORY_OFF_LINE": "1",
                 "VICTORY_THIN_COALESCE": "1",
                 "VICTORY_ROOT_SAME": "1",
@@ -1387,9 +1408,6 @@ def build_victory_env(
                 "VICTORY_SHARED_TABLES": "1",
                 "VICTORY_SAME_TABLES": "1",
                 "VICTORY_DUE_INDEX": "1",
-                "VICTORY_TEXSPK_PASS_MS": "8",
-                "VICTORY_TEXTURE_STAGE_MS": "8",
-                "VICTORY_BUFFER_POOL": "0",
                 "VICTORY_WINDOW_MAX": "1280x720",
             }
         )
@@ -2084,6 +2102,21 @@ class TrimResult:
     @property
     def gained_gib(self) -> float:
         return max(0.0, self.free_after_gib - self.free_before_gib)
+
+
+def should_auto_trim_ram(used_pct: int, total_gib: float, free_gib: float, is_potato: bool = False) -> bool:
+    """Decides whether the Launcher's periodic EmptyWorkingSet cleaner should fire.
+
+    On <=10.5 GiB hosts (e.g., 8 GB RAM), the old `free_gib < 5.0` rule was ALWAYS true,
+    forcing EmptyWorkingSet every 40 s and injecting severe hard-fault frame spikes.
+    In Potato mode `victory.exe` runs its own 3D-aware `VICTORY_WS_TRIM_WATCHDOG=1`,
+    so the Launcher only acts as a low-RAM emergency net (`free_gib < 1.25`).
+    """
+    if total_gib <= 10.5:
+        if is_potato:
+            return free_gib < 1.25
+        return used_pct >= 85 or free_gib < 1.35
+    return used_pct >= 78 or free_gib < 5.0
 
 
 def trim_working_set(target_pids: Optional[List[int]] = None) -> TrimResult:

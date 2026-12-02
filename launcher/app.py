@@ -56,6 +56,7 @@ from core import (
     query_system_ram,
     resolve_citizen_dir,
     resolve_storage_plan,
+    should_auto_trim_ram,
     trim_working_set,
 )
 
@@ -849,7 +850,8 @@ class VictoryEngineDeckApp:
 
         if self.cfg.mem_clean_enabled:
             if game_running:
-                ram_under_pressure = pct >= 78 or free_g < 5.0
+                is_potato = self.cfg.is_potato_preset()
+                ram_under_pressure = should_auto_trim_ram(pct, total_g, free_g, is_potato=is_potato)
                 if ram_under_pressure:
                     self.canvas.itemconfigure(self.txt_mem_status, text=f"Ativa ({interval}s) · Próxima limpeza em {remaining}s")
                     if elapsed >= interval:
@@ -858,7 +860,12 @@ class VictoryEngineDeckApp:
                         threading.Thread(target=self._run_trim_async, args=([pid] if pid else None, True), daemon=True).start()
                 else:
                     self.last_trim_at = time.monotonic()
-                    self.canvas.itemconfigure(self.txt_mem_status, text=f"Em espera ({free_g:.1f} GiB livres · limpa acima de 78%)")
+                    if total_g <= 10.5 and is_potato:
+                        self.canvas.itemconfigure(self.txt_mem_status, text=f"Em espera ({free_g:.1f} GiB livres · emergência < 1.3 GiB)")
+                    elif total_g <= 10.5:
+                        self.canvas.itemconfigure(self.txt_mem_status, text=f"Em espera ({free_g:.1f} GiB livres · limpa acima de 85%)")
+                    else:
+                        self.canvas.itemconfigure(self.txt_mem_status, text=f"Em espera ({free_g:.1f} GiB livres · limpa acima de 78%)")
             else:
                 self.last_trim_at = time.monotonic()
                 self.canvas.itemconfigure(self.txt_mem_status, text=f"Armada · limpa a cada {interval}s sob uso de RAM")

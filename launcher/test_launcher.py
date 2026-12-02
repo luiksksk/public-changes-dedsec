@@ -29,6 +29,7 @@ from core import (
     query_system_ram,
     resolve_fidelityfx_dir,
     resolve_storage_plan,
+    should_auto_trim_ram,
     trim_working_set,
 )
 from deps import get_pe_file_version, inspect_dependencies, is_agility_sdk_current
@@ -491,14 +492,14 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_TEXTURE_MIN_LOD", "cap"),
             ("VICTORY_MAX_ANISO", "1"),
             ("VICTORY_AMBIENT", "0.6"),
-            ("VICTORY_XMEM_PAGE_FILES", "1"),
-            ("VICTORY_CARD_CPU_FILE", "1"),
+            ("VICTORY_CARD_CPU_FILE", "0"),
+            ("VICTORY_CARD_CPU_HEAP", "1"),
             ("VICTORY_WS_TRIM_WATCHDOG", "1"),
             ("VICTORY_WS_TRIM_MB", "3600"),
-            ("VICTORY_WS_TRIM_3D_MB", "1800"),
+            ("VICTORY_WS_TRIM_3D_MB", "1400"),
             ("VICTORY_WS_TRIM_COOLDOWN_S", "2"),
             ("VICTORY_COMMIT_GROWTH", "0"),
-            ("VICTORY_COMMIT_FLOOR_MB", "2048"),
+            ("VICTORY_COMMIT_FLOOR_MB", "1536"),
             ("VICTORY_LEVELS_ON_DEMAND", "0"),
             ("VICTORY_POOL_SMALL", "1"),
             ("VICTORY_SAMPLED_EVICT", "0"),
@@ -508,16 +509,41 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_SPARE_BLOCKS", "0"),
             ("VICTORY_DYNAMIC_SLOTS", "65536"),
             ("VICTORY_TEXTURE_SOFT_MB", "768"),
+            ("VICTORY_TEXTURE_HASH_EVERY", "64"),
+            ("VICTORY_HEAP_RECHECK", "0"),
+            ("VICTORY_TEXTURE_CATCHUP", "0"),
+            ("VICTORY_TEXTURE_SAME", "0"),
+            ("VICTORY_TEXSPK_PASS_MS", "2"),
+            ("VICTORY_TEXTURE_STAGE_MS", "2"),
+            ("VICTORY_WAIT_RESIDENT", "textures"),
+            ("VICTORY_RESIDENCY_HIGH", "1"),
             ("VICTORY_CARD_ALL", "0"),
             ("VICTORY_CARD_BUFFERS_MB", "1536"),
             ("VICTORY_CARD_WINDOWS_MB", "768"),
-            ("VICTORY_WINDOWS_BAR_MB", "2048"),
+            ("VICTORY_WINDOWS_BAR_MB", "3584"),
+            ("VICTORY_SEND_BAR", "0"),
+            ("VICTORY_SEND_SPARE_MB", "96"),
+            ("VICTORY_BUFFER_POOL", "1"),
+            ("VICTORY_BUFFER_POOL_MB", "48"),
+            ("VICTORY_UPLOAD_AHEAD", "1"),
+            ("VICTORY_PRELUDE_AHEAD", "1"),
+            ("VICTORY_THREADS_BY_CORES", "1"),
+            ("VICTORY_SUBMIT_CORE_ALONE", "0"),
+            ("VICTORY_SUBMIT_SPLIT", "0"),
+            ("VICTORY_LAND_THREADS", "3"),
             ("VICTORY_TEXTURE_ROOM_PERCENT", "70"),
-            ("VICTORY_PIPELINE_WORKERS", "1"),
+            ("VICTORY_PIPELINE_WORKERS", "2"),
             ("VICTORY_DSTORAGE_WORKERS", "4"),
+            ("VICTORY_DSTORAGE_RAM_CACHE_MB", "32"),
+            ("VICTORY_DSTORAGE_SLAB_BUDGET_MB", "64"),
             ("VICTORY_WINDOW_MAX", "1280x720"),
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
+        self.assertTrue(
+            nv_env.get("VICTORY_XMEM_PAGE_FILES", "") == "1"
+            or nv_env.get("VICTORY_XMEM_PAGE_FILES", "").endswith("xmem-pages"),
+            f"Unexpected VICTORY_XMEM_PAGE_FILES={nv_env.get('VICTORY_XMEM_PAGE_FILES')!r}",
+        )
         self.assertNotIn("VICTORY_LOW_SHADOWS", nv_env)
         self.assertIn("skip-optijuegos-nuclear.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
         self.assertTrue(DEFAULT_POTATO_SETTINGS_SRC.name == "settings-optijuegos-ultra.xml")
@@ -536,6 +562,8 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(nv_4gb["VICTORY_CARD_WINDOWS_MB"], "512")
         self.assertEqual(nv_4gb["VICTORY_WINDOWS_BAR_MB"], "512")
         self.assertEqual(nv_4gb["VICTORY_SEND_BAR"], "0")
+        self.assertEqual(nv_4gb["VICTORY_SEND_SPARE_MB"], "48")
+        self.assertEqual(nv_4gb["VICTORY_BUFFER_POOL_MB"], "24")
 
         # 4. AMD RDNA2+ Potato enables low-RAM stack + PORT_CONSTANTS=1 + DLSS=0
         rdna = LauncherConfig()
@@ -545,11 +573,13 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(rdna_env["VICTORY_DLSS"], "0")
         self.assertEqual(rdna_env["VICTORY_PORT_CONSTANTS"], "1")
         self.assertEqual(rdna_env["VICTORY_LOW_MEM"], "potato")
-        self.assertEqual(rdna_env["VICTORY_XMEM_PAGE_FILES"], "1")
+        self.assertTrue(
+            rdna_env["VICTORY_XMEM_PAGE_FILES"] == "1"
+            or rdna_env["VICTORY_XMEM_PAGE_FILES"].endswith("xmem-pages")
+        )
         self.assertEqual(rdna_env["VICTORY_CARD_BUFFERS_MB"], "1024")
-        # Verified Onda 15 CPU Turbo switches in Potato mode (zero RAM overhead)
+        # Verified Onda 15-17 CPU Turbo & frametime smoothness switches in Potato mode
         for ck in (
-            "VICTORY_SUBMIT_SPLIT",
             "VICTORY_OFF_LINE",
             "VICTORY_THIN_COALESCE",
             "VICTORY_ROOT_SAME",
@@ -558,15 +588,23 @@ class EngineDeckTests(unittest.TestCase):
             "VICTORY_SAME_TABLES",
             "VICTORY_DUE_INDEX",
             "VICTORY_HELPER_PRIORITY",
+            "VICTORY_THREADS_BY_CORES",
+            "VICTORY_UPLOAD_AHEAD",
+            "VICTORY_PRELUDE_AHEAD",
+            "VICTORY_BUFFER_POOL",
+            "VICTORY_RESIDENCY_HIGH",
         ):
             self.assertEqual(rdna_env[ck], "1", f"{ck} must be enabled in Potato CPU Turbo mode")
+        self.assertEqual(rdna_env["VICTORY_SUBMIT_SPLIT"], "0")
+        self.assertEqual(rdna_env["VICTORY_SUBMIT_CORE_ALONE"], "0")
         self.assertEqual(rdna_env["VICTORY_PROCESS_MEMORY"], "0")
         self.assertEqual(rdna_env["VICTORY_THIN_THREADS"], "4")
         self.assertEqual(rdna_env["VICTORY_WIDE_THREADS"], "4")
-        self.assertEqual(rdna_env["VICTORY_TEXSPK_PASS_MS"], "8")
-        self.assertEqual(rdna_env["VICTORY_TEXTURE_STAGE_MS"], "8")
-        self.assertEqual(rdna_env["VICTORY_LIST_POOL_IDLE_S"], "15")
-        self.assertEqual(rdna_env["VICTORY_CARD_WINDOWS_IDLE_MS"], "15000")
+        self.assertEqual(rdna_env["VICTORY_LAND_THREADS"], "3")
+        self.assertEqual(rdna_env["VICTORY_TEXSPK_PASS_MS"], "2")
+        self.assertEqual(rdna_env["VICTORY_TEXTURE_STAGE_MS"], "2")
+        self.assertEqual(rdna_env["VICTORY_LIST_POOL_IDLE_S"], "30")
+        self.assertEqual(rdna_env["VICTORY_CARD_WINDOWS_IDLE_MS"], "30000")
 
         # 5. AMD RX 580 / 4 GB MacBook Pro (Radeon Pro 5300M) Potato clamps L0 to 1024 MiB, mip_drop=3, audio off
         self.assertEqual(classify_gpu_engine("AMD Radeon Pro 5300M"), ("amd_rx580", False))
@@ -660,6 +698,20 @@ class EngineDeckTests(unittest.TestCase):
             loaded = LauncherConfig.load(p)
             self.assertTrue(loaded.citizen_fps_pack)
             self.assertEqual(loaded.rage_cpu_cull, "off")
+
+    def test_should_auto_trim_ram_8gb_safety(self) -> None:
+        # 8 GB host in Potato mode: healthy 2.5-4.0 GiB free MUST NOT trigger 40s EmptyWorkingSet stutters!
+        self.assertFalse(should_auto_trim_ram(used_pct=68, total_gib=7.9, free_gib=2.5, is_potato=True))
+        self.assertFalse(should_auto_trim_ram(used_pct=81, total_gib=7.9, free_gib=1.5, is_potato=True))
+        # Emergency low RAM (< 1.25 GiB) triggers safety trim even in Potato mode
+        self.assertTrue(should_auto_trim_ram(used_pct=85, total_gib=7.9, free_gib=1.15, is_potato=True))
+        # 8 GB host in non-Potato mode: does not trigger at 3.0 GiB free (unlike old free_g < 5.0 bug!)
+        self.assertFalse(should_auto_trim_ram(used_pct=62, total_gib=7.9, free_gib=3.0, is_potato=False))
+        self.assertTrue(should_auto_trim_ram(used_pct=86, total_gib=7.9, free_gib=1.1, is_potato=False))
+        # 16+ GB hosts preserve the original 78% / <5.0 GiB rule
+        self.assertFalse(should_auto_trim_ram(used_pct=65, total_gib=16.0, free_gib=5.6, is_potato=False))
+        self.assertTrue(should_auto_trim_ram(used_pct=72, total_gib=16.0, free_gib=4.4, is_potato=False))
+        self.assertTrue(should_auto_trim_ram(used_pct=80, total_gib=24.0, free_gib=5.2, is_potato=False))
 
 
 if __name__ == "__main__":
