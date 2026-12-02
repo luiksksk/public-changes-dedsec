@@ -154,6 +154,8 @@ DEFAULT_SKIP_FILE = _first_existing(
     fallback=APP_ROOT / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
 )
 DEFAULT_POTATO_SKIP_FILE = _first_existing(
+    APP_ROOT / "perf-profiles" / "skip-optijuegos-nuclear.txt",
+    LAB_DIR / "perf-profiles" / "skip-optijuegos-nuclear.txt",
     APP_ROOT / "perf-profiles" / "skip-optijuegos-ultra.txt",
     LAB_DIR / "perf-profiles" / "skip-optijuegos-ultra.txt",
     fallback=DEFAULT_SKIP_FILE,
@@ -285,8 +287,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_foliage_turbo": False,
         },
         "potato": {
-            "label": "POTATO ULTRA",
-            "subtitle": "Sem Sombra/Matos · 32px · 8GB",
+            "label": "POTATO MÁXIMO",
+            "subtitle": "Sem Sombra/Cabelo/Matos · 16px",
             "dlss_mode": "ultraperformance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -295,9 +297,9 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "ambient": "0.6",
             "rage_low_shadows": "off",
             "rage_low_volumetric": True,
-            "rage_lod_scale": "0.05",
-            "rage_small_cull": "16.0",
-            "rage_vehicle_lod": "4.0",
+            "rage_lod_scale": "0.01",
+            "rage_small_cull": "48.0",
+            "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
         },
     },
@@ -327,8 +329,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "fps_max": "60",
         },
         "rdna_potato": {
-            "label": "POTATO ULTRA",
-            "subtitle": "Sem Sombra/Matos · 32px · 8GB",
+            "label": "POTATO MÁXIMO",
+            "subtitle": "Sem Sombra/Cabelo/Matos · 16px",
             "amd_vram_safe": True,
             "framegen": "off",
             "console": "series-s",
@@ -336,9 +338,9 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "ambient": "0.6",
             "rage_low_shadows": "off",
             "rage_low_volumetric": True,
-            "rage_lod_scale": "0.05",
-            "rage_small_cull": "16.0",
-            "rage_vehicle_lod": "4.0",
+            "rage_lod_scale": "0.01",
+            "rage_small_cull": "48.0",
+            "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
         },
     },
@@ -1251,9 +1253,9 @@ def build_victory_env(
             env["VICTORY_FIDELITYFX_DIR"] = str(ffx_dir)
 
     if cfg.is_potato_preset():
-        # Verified VIctory v22 Ultra Potato ("Versao Bosta" / OptiJuegos) recipe, proven live in 8 GB physical RAM
-        # on BOTH Open World Jason (Exp 22b: 9.45-14.9 FPS, 2,273 draws, 1,677 MiB max PF) and Prison (Exp 23b:
-        # 14.1-17.9 FPS / 27 peak, 1,751 draws, 1,739 MiB max PF, 0 pagefile growth, crisp HUD, 32x32 world clay!).
+        # Verified VIctory v22 Nuclear Potato ("Modo Calculadora / Versao Bosta Maxima", x86-64-v3) recipe,
+        # proven live in 8 GB physical RAM on BOTH Open World Jason (Exp 24b: 16.4 NATIVE / 1,526 draws, 1,638 MiB PF)
+        # and Prison (Exp 25: 17.8 NATIVE / 27 peak / 1,057-1,402 draws, 1,747 MiB PF, 3.6 GiB free RAM, bald/16px clay!).
         tiny_ram = ram_gib <= 10.5
         if vram_tier == "6gb":
             p_buf, p_win, p_bar, p_room, p_send_bar = "512", "512", "512", "70", "0"
@@ -1268,10 +1270,10 @@ def build_victory_env(
                 "VICTORY_LOW_MEM": "potato",
                 "VICTORY_NO_SHADOWS": "1",
                 "VICTORY_POTATO_EXTREME": "1",
-                "VICTORY_LOD_SCALE": "0.05",
-                "VICTORY_SMALL_CULL": "16.0",
-                "VICTORY_VEHICLE_LOD_BIAS": "4.0",
-                "VICTORY_TEXTURE_MAX": "32",
+                "VICTORY_LOD_SCALE": "0.01",
+                "VICTORY_SMALL_CULL": "48.0",
+                "VICTORY_VEHICLE_LOD_BIAS": "8.0",
+                "VICTORY_TEXTURE_MAX": "16",
                 "VICTORY_TEXTURE_MIN_LOD": "cap",
                 "VICTORY_MAX_ANISO": "1",
                 "VICTORY_AMBIENT": "0.6",
@@ -1289,9 +1291,9 @@ def build_victory_env(
                 "VICTORY_COMPILE_MEMORY": "1",
                 "VICTORY_LEVELS_ON_DEMAND": "0",
                 "VICTORY_POOL_SMALL": "1",
-                "VICTORY_SAMPLED_EVICT": "1",
+                "VICTORY_SAMPLED_EVICT": "0",
                 "VICTORY_SLOT_EVICT": "1",
-                "VICTORY_SWEEP_ASIDE": "0",
+                "VICTORY_SWEEP_ASIDE": "1",
                 "VICTORY_WINDOW_GROW": "0",
                 "VICTORY_SPARE_BLOCKS": "0",
                 "VICTORY_RIPE_BLOCKS": "0",
@@ -1310,7 +1312,7 @@ def build_victory_env(
                 "VICTORY_EXACT_POOL_MB": "8",
                 "VICTORY_BURY_LAG": "4",
                 "VICTORY_DYNAMIC_SLOTS": "65536",
-                "VICTORY_TEXTURE_SOFT_MB": "256",
+                "VICTORY_TEXTURE_SOFT_MB": "768" if vram_tier != "6gb" else "384",
                 "VICTORY_TEXTURE_KEEP": "0",
                 "VICTORY_TEXTURE_ROOM_PERCENT": p_room,
                 "VICTORY_CARD_ALL": "0",

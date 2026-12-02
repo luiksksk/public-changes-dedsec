@@ -483,10 +483,10 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_LOW_MEM", "potato"),
             ("VICTORY_NO_SHADOWS", "1"),
             ("VICTORY_POTATO_EXTREME", "1"),
-            ("VICTORY_LOD_SCALE", "0.05"),
-            ("VICTORY_SMALL_CULL", "16.0"),
-            ("VICTORY_VEHICLE_LOD_BIAS", "4.0"),
-            ("VICTORY_TEXTURE_MAX", "32"),
+            ("VICTORY_LOD_SCALE", "0.01"),
+            ("VICTORY_SMALL_CULL", "48.0"),
+            ("VICTORY_VEHICLE_LOD_BIAS", "8.0"),
+            ("VICTORY_TEXTURE_MAX", "16"),
             ("VICTORY_TEXTURE_MIN_LOD", "cap"),
             ("VICTORY_MAX_ANISO", "1"),
             ("VICTORY_AMBIENT", "0.6"),
@@ -500,13 +500,13 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_COMMIT_FLOOR_MB", "2048"),
             ("VICTORY_LEVELS_ON_DEMAND", "0"),
             ("VICTORY_POOL_SMALL", "1"),
-            ("VICTORY_SAMPLED_EVICT", "1"),
+            ("VICTORY_SAMPLED_EVICT", "0"),
             ("VICTORY_SLOT_EVICT", "1"),
-            ("VICTORY_SWEEP_ASIDE", "0"),
+            ("VICTORY_SWEEP_ASIDE", "1"),
             ("VICTORY_WINDOW_GROW", "0"),
             ("VICTORY_SPARE_BLOCKS", "0"),
             ("VICTORY_DYNAMIC_SLOTS", "65536"),
-            ("VICTORY_TEXTURE_SOFT_MB", "256"),
+            ("VICTORY_TEXTURE_SOFT_MB", "768"),
             ("VICTORY_CARD_ALL", "0"),
             ("VICTORY_CARD_BUFFERS_MB", "1536"),
             ("VICTORY_CARD_WINDOWS_MB", "768"),
@@ -518,7 +518,7 @@ class EngineDeckTests(unittest.TestCase):
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
         self.assertNotIn("VICTORY_LOW_SHADOWS", nv_env)
-        self.assertIn("skip-optijuegos-ultra.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
+        self.assertIn("skip-optijuegos-nuclear.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
         self.assertTrue(DEFAULT_POTATO_SETTINGS_SRC.name == "settings-optijuegos-ultra.xml")
         if DEFAULT_POTATO_EXE.exists():
             self.assertEqual(nv.active_exe(), str(DEFAULT_POTATO_EXE))
