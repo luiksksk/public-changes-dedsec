@@ -1,0 +1,75 @@
+# VIctory Citizen FPS Pack v1 — GTA VI (Xbox Series 1.0.2.1)
+# Loaded via FiveM-style loose-file VFS override (VICTORY_CITIZEN_DIR) without touching any .rpf archive.
+# Format strictly matches RAGE 9 CVisualSettings::ParseLine (0x00fea590): "<key> <float>" separated by space.
+# Every key below was verified directly against GTA VI 1.0.2.1 CVisualSettings at runtime.
+
+# --- Bloom & Airy Glow (disable heavy multi-mip bloom) ---
+bloom.airy.enable 0.0
+bloom.blurblendmult.large 0.0
+bloom.blurblendmult.med 0.0
+bloom.blurblendmult.small 0.0
+
+# --- Motion Blur (kill velocity & camera rotation blur) ---
+motionblur.MBLowSpeedScale 0.0
+motionblur.MBHighSpeedScale 0.0
+motionblur.MBLowCameraRotSpeedScale 0.0
+motionblur.MBHighCameraRotSpeedScale 0.0
+motionblur.fpv.MBLowSpeedScale 0.0
+motionblur.fpv.MBHighSpeedScale 0.0
+motionblur.fpv.MBLowCameraRotSpeedScale 0.0
+motionblur.fpv.MBHighCameraRotSpeedScale 0.0
+
+# --- Global Illumination Probes & Light Clustering (heavy CPU/GPU cut) ---
+gi.probes.irradiance_cache.max_gather_probes 16
+gi.probes.irradiance_cache.max_shade_probes 16
+gi.probes.primary.max_gather_probes 16
+gi.probes.primary.max_shade_probes 16
+gi.probes.spatial_filter_iterations 1
+gi.probes.allow_weapon_lights 0.0
+gi.probes.allow_vehicle_lights 0.0
+gi.lights.cluster_coverage 16
+gi.lights.vehicle_light_distance_min 0
+gi.lights.vehicle_light_distance_max 0
+gi.reflective_caustics.sun_intensity 0.0
+gi.reflective_caustics.ambient_intensity 0.0
+gi.reflective_caustics.distance 0.0
+
+# --- SSDO Reflection Occlusion & Puddles / Heat Haze ---
+ssdo.reflection_occlusion_strength 0.0
+puddles.reflectivity 0.0
+puddles.strength 0.0
+puddles.ripples.ripplestrength 0.0
+heathaze.underwater.intensity.max 0.0
+
+# --- Height Reflections & Water Tessellation ---
+heightReflect.width 16.0
+heightReflect.height 16.0
+tessellation.water.screenspaceerror 1.0
+tessellation.water.near 4.0
+tessellation.water.far 6.0
+tessellation.deepsurface.screenspaceerror 4.0
+
+# --- Rain Particles & Weather Heightmap ---
+rain.NumberParticles 128
+rain.UseLitShader 0.0
+heightMap.lodDowngradeDistance 1.0
+heightMap.vehicleRemovalDistanceHighSettings 4.0
+heightMap.vehicleRemovalDistanceLowSettings 2.0
+
+# --- Vehicle Headlight Shadows, Distant Lights & LOD Lights ---
+car.headlights.global.HeadlightShadowFadeDist 0.0
+car.headlights.fullbeam.CoronaIntensityMult 0.0
+car.headlights.fullbeam.CoronaSizeMult 0.0
+distantlights.numvertexbuffers 4.0
+distantlights.twinkleDistanceMax 200.0
+distantlights.twinkleAmount 0.0
+lodlight.small.range 80.0
+lodlight.medium.range 160.0
+lodlight.large.range 320.0
+lodlight.distant.small.range 200.0
+lodlight.distant.medium.range 400.0
+lodlight.distant.large.range 800.0
+
+# --- Cascade Shadow Entity Tracker ---
+cascadeshadow.entitytracker.maxradius 8.0
+cascadeshadow.entitytracker.sniperscope.maxdistance 60.0

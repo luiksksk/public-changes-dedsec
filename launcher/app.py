@@ -33,6 +33,7 @@ from updater import (
 from core import (
     APP_ROOT,
     CONFIG_PATH,
+    DEFAULT_CITIZEN_DIR,
     ENGINE_META,
     ENGINE_PRESETS,
     LAB_DIR,
@@ -53,6 +54,7 @@ from core import (
     query_commit_limit_gib,
     query_process_ram,
     query_system_ram,
+    resolve_citizen_dir,
     resolve_storage_plan,
     trim_working_set,
 )
@@ -616,7 +618,9 @@ class VictoryEngineDeckApp:
             if eng == "amd_rx580":
                 summary = "MODO POTATO 4GB · 720p · 8GB RAM · L0 1GB · MipDrop 3 · Low Pagefile"
             else:
-                summary = "MODO POTATO 8GB · v22 LowMem · Sparse PageFiles · LOD On-Demand · 720p"
+                cit = " · Citizen FPS" if self.cfg.citizen_fps_pack else ""
+                cull = f" · CPU Cull {self.cfg.rage_cpu_cull}" if self.cfg.rage_cpu_cull in ("1", "2") else ""
+                summary = f"MODO POTATO 8GB · v22{cit}{cull} · F4 Carros"
         elif eng == "nvidia":
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
             if self.cfg.framegen == "dlss":
@@ -1308,6 +1312,8 @@ class VictoryEngineDeckApp:
         menu.add_command(label="Pasta do Jogo (GTA VI)", command=lambda: self._open_folder_safe(self.cfg.game_dir))
         menu.add_command(label=f"Pasta do Cache ({ENGINE_META[self.cfg.engine]['name']})", command=lambda: self._open_folder_safe(self.cfg.active_cache_dir(), create_if_missing=True))
         menu.add_command(label="Pasta de Saves (perfil)", command=lambda: self._open_folder_safe(self.cfg.data_dir, create_if_missing=True))
+        citizen_p = str(resolve_citizen_dir(self.cfg) or DEFAULT_CITIZEN_DIR)
+        menu.add_command(label="Pasta de Mods (mods/citizen)", command=lambda: self._open_folder_safe(citizen_p, create_if_missing=True))
         menu.tk_popup(self.root.winfo_rootx() + 240, self.root.winfo_rooty() + 545)
 
     # ---- 4-Tab Engine-Aware Settings Modal (AconteseNvidia-inspired simple controls) ----
@@ -1326,7 +1332,7 @@ class VictoryEngineDeckApp:
         win.title(f"Configurações · {meta['name']}")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 720, 742
+        mw, mh = 720, 780
         px = self.root.winfo_x() + (WIN_W - mw) // 2
         py = max(8, self.root.winfo_y() + (WIN_H - mh) // 2)
         win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
@@ -1380,6 +1386,11 @@ class VictoryEngineDeckApp:
         port_lbl = {"auto": "Automático", "on": "Ligado (1)", "off": "Desligado (0)"}
         shadow_lbl = {"2": "1024px (Máx FPS)", "1": "1280px (Leve)", "off": "Original"}
         cull_lbl = {"4.5": "Agressivo (4.5 · +FPS)", "2.0": "Moderado (2.0)", "off": "Original"}
+        cpu_cull_lbl = {
+            "off": "Desligado (Original)",
+            "1": "Viewports OFF (1)",
+            "2": "Máximo + Low Pop (2 · +FPS)",
+        }
         hdd_lbl = {
             "auto": "Automático (HD/SSD)",
             "on": "Forçado ON (Slabs 512K)",
@@ -1433,6 +1444,8 @@ class VictoryEngineDeckApp:
             "rage_lod_combo": tk.StringVar(value=_lod_to_label(self.cfg.rage_lod_scale, self.cfg.rage_vehicle_lod)),
             "rage_small_cull": tk.StringVar(value=cull_lbl.get(self.cfg.rage_small_cull, "Moderado (2.0)")),
             "rage_foliage_turbo": tk.StringVar(value="Turbo (+FPS · 6 patches)" if self.cfg.rage_foliage_turbo else "Original"),
+            "citizen_fps_pack": tk.StringVar(value="Ligado (+FPS · VFS sem .rpf)" if self.cfg.citizen_fps_pack else "Desligado"),
+            "rage_cpu_cull": tk.StringVar(value=cpu_cull_lbl.get(self.cfg.rage_cpu_cull, "Desligado (Original)")),
             "ambient": tk.StringVar(value="Desligada" if self.cfg.ambient == "off" else self.cfg.ambient),
             "ambient_specular": tk.StringVar(value="Ligado" if self.cfg.ambient_specular else "Desligado"),
             "ambient_air": tk.StringVar(value="Sem limite" if self.cfg.ambient_air == "off" else self.cfg.ambient_air),
@@ -1515,6 +1528,8 @@ class VictoryEngineDeckApp:
             ("Escala LOD + Veículos", "Ajusta LOD de cenário e carros na engine (+15–22% FPS na v21).", "rage_lod_combo", ["Turbo (0.25 + Carros)", "Equilibrado (0.35)", "Leve (0.50)", "Original"]),
             ("Descarte de Objetos (Cull)", "Moderado (2.0) preserva missões; Agressivo (4.5) dá mais FPS.", "rage_small_cull", ["Agressivo (4.5 · +FPS)", "Moderado (2.0)", "Original"]),
             ("Vegetação / Tesselação RAGE 9", "6 patches Hydra: árvores, grama, volumetria, tesselação e sombras extras.", "rage_foliage_turbo", ["Turbo (+FPS · 6 patches)", "Original"]),
+            ("Citizen FPS Pack (mods/citizen)", "VFS estilo FiveM (55 chaves visualsettings sem tocar nos .rpf).", "citizen_fps_pack", ["Ligado (+FPS · VFS sem .rpf)", "Desligado"]),
+            ("RAGE 9 CPU Cull (Ghidra)", "Desliga viewports secundários f1..f7 e limita spawns assíncronos (1/1/2).", "rage_cpu_cull", ["Desligado (Original)", "Viewports OFF (1)", "Máximo + Low Pop (2 · +FPS)"]),
             ("Estimativa de Luz (Ambient)", "Iluminação indireta sem o ray tracing pesado do jogo.", "ambient", ["0.8", "1.0", "0.6", "0.5", "Desligada"]),
             ("Estimativa de Reflexos", "Reflexos aproximados (pode alterar cores em alguns carros).", "ambient_specular", ["Desligado", "Ligado"]),
             ("Limite da Névoa (Air)", "Controla a intensidade máxima da névoa atmosférica.", "ambient_air", ["1.5", "1.0", "2.0", "Sem limite"]),
@@ -1663,6 +1678,8 @@ class VictoryEngineDeckApp:
             v["rage_lod_combo"].set(_lod_to_label(fresh.rage_lod_scale, fresh.rage_vehicle_lod))
             v["rage_small_cull"].set(cull_lbl[fresh.rage_small_cull])
             v["rage_foliage_turbo"].set("Turbo (+FPS · 6 patches)" if fresh.rage_foliage_turbo else "Original")
+            v["citizen_fps_pack"].set("Ligado (+FPS · VFS sem .rpf)" if fresh.citizen_fps_pack else "Desligado")
+            v["rage_cpu_cull"].set(cpu_cull_lbl[fresh.rage_cpu_cull])
             v["ambient"].set(fresh.ambient)
             v["ambient_specular"].set("Desligado")
             v["ambient_air"].set(fresh.ambient_air)
@@ -1714,6 +1731,7 @@ class VictoryEngineDeckApp:
             port_rev = {val: k for k, val in port_lbl.items()}
             shadow_rev = {val: k for k, val in shadow_lbl.items()}
             cull_rev = {val: k for k, val in cull_lbl.items()}
+            cpu_cull_rev = {val: k for k, val in cpu_cull_lbl.items()}
             hdd_rev = {val: k for k, val in hdd_lbl.items()}
 
             self.cfg.dlss_mode = v["dlss_mode"].get()
@@ -1761,6 +1779,8 @@ class VictoryEngineDeckApp:
                 self.cfg.rage_vehicle_lod = "off"
             self.cfg.rage_small_cull = cull_rev.get(v["rage_small_cull"].get(), "2.0")
             self.cfg.rage_foliage_turbo = v["rage_foliage_turbo"].get().startswith("Turbo")
+            self.cfg.citizen_fps_pack = v["citizen_fps_pack"].get().startswith("Ligado")
+            self.cfg.rage_cpu_cull = cpu_cull_rev.get(v["rage_cpu_cull"].get(), "off")
 
             amb_val = v["ambient"].get()
             self.cfg.ambient = "off" if amb_val == "Desligada" else amb_val

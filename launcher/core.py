@@ -160,6 +160,11 @@ DEFAULT_POTATO_SKIP_FILE = _first_existing(
     LAB_DIR / "perf-profiles" / "skip-optijuegos-ultra.txt",
     fallback=DEFAULT_SKIP_FILE,
 )
+DEFAULT_CITIZEN_DIR = _first_existing(
+    APP_ROOT / "mods" / "citizen",
+    LAB_DIR / "mods" / "citizen",
+    fallback=APP_ROOT / "mods" / "citizen",
+)
 CONFIG_PATH = Path(__file__).resolve().parent / "launcher-v2-config.json"
 
 RX580_DEFAULT_PATCH = "0x28d0d60=31c0c3:ffc9f7c1f7ffffff0f94c0c3"
@@ -255,6 +260,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "2.0",
             "rage_vehicle_lod": "2.0",
             "rage_foliage_turbo": True,
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "maxfps": {
             "label": "v21 20 FPS TURBO",
@@ -270,6 +277,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "4.5",
             "rage_vehicle_lod": "2.0",
             "rage_foliage_turbo": True,
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "qualidade": {
             "label": "v21 ORIGINAL",
@@ -285,10 +294,12 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "off",
             "rage_vehicle_lod": "off",
             "rage_foliage_turbo": False,
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Sem Sombra/Cabelo/Matos · 16px",
+            "subtitle": "Citizen + Cull + F4 Carros",
             "dlss_mode": "ultraperformance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -301,6 +312,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
+            "citizen_fps_pack": True,
+            "rage_cpu_cull": "2",
         },
     },
     "amd_rdna": {
@@ -311,6 +324,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "seguro8gb": {
             "label": "RDNA 8GB SEGURO",
@@ -319,6 +334,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "fsr2x": {
             "label": "RDNA + FSR FG 2X",
@@ -327,10 +344,12 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "fsr",
             "console": "series-s",
             "fps_max": "60",
+            "citizen_fps_pack": False,
+            "rage_cpu_cull": "off",
         },
         "rdna_potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Sem Sombra/Cabelo/Matos · 16px",
+            "subtitle": "Citizen + Cull + F4 Carros",
             "amd_vram_safe": True,
             "framegen": "off",
             "console": "series-s",
@@ -342,6 +361,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
+            "citizen_fps_pack": True,
+            "rage_cpu_cull": "2",
         },
     },
     "amd_rx580": {
@@ -433,6 +454,8 @@ class LauncherConfig:
     rage_small_cull: str = "2.0"  # "2.0" (safe for mission props!) | "4.5" (max FPS) | "off"
     rage_vehicle_lod: str = "2.0"  # "2.0" | "1.0" | "off"
     rage_foliage_turbo: bool = True  # Hydra stage15: volumetric_quality=0, tree_quality=0, tree_tess=0, grass_shadows=0, shadow_extras=0, tess_low=1
+    citizen_fps_pack: bool = False  # FiveM-style loose-file VFS mods/citizen override (VICTORY_CITIZEN_DIR)
+    rage_cpu_cull: str = "off"  # "off" | "1" (Viewports OFF) | "2" (Viewports OFF + Async Pop 1/1/2)
     # Engine submission, HDD Turbo & CPU tuning options (v21 + stack9 + community PRs)
     hdd_mode: str = "auto"  # "auto" (Win32 seek-penalty detect) | "on" (force Modo HD Turbo) | "off" (force SSD)
     fast_cores: bool = True
@@ -554,6 +577,9 @@ class LauncherConfig:
             if cfg.hdd_mode not in ("auto", "on", "off"):
                 cfg.hdd_mode = "auto"
                 repaired = True
+            if cfg.rage_cpu_cull not in ("off", "1", "2"):
+                cfg.rage_cpu_cull = "off"
+                repaired = True
             if repaired:
                 try:
                     cfg.save(path)
@@ -562,6 +588,20 @@ class LauncherConfig:
             return cfg
         except Exception:
             return cls()
+
+
+def resolve_citizen_dir(cfg: LauncherConfig) -> Optional[Path]:
+    """Returns the FiveM-style `mods/citizen` override directory if present."""
+    candidates = [
+        Path(cfg.active_exe()).parent.parent / "mods" / "citizen",
+        APP_ROOT / "mods" / "citizen",
+        LAB_DIR / "mods" / "citizen",
+        DEFAULT_CITIZEN_DIR,
+    ]
+    for p in candidates:
+        if p.is_dir():
+            return p
+    return None
 
 
 def effective_vram_tier(cfg: LauncherConfig, detected_vram_gib: float = 0.0) -> str:
@@ -1199,6 +1239,12 @@ def build_victory_env(
         env["VICTORY_GRASS_SHADOWS"] = "0"
         env["VICTORY_SHADOW_EXTRAS"] = "0"
         env["VICTORY_TESS_LOW"] = "1"
+    if cfg.citizen_fps_pack:
+        citizen_dir = resolve_citizen_dir(cfg)
+        if citizen_dir is not None:
+            env["VICTORY_CITIZEN_DIR"] = str(citizen_dir)
+    if cfg.rage_cpu_cull in ("1", "2"):
+        env["VICTORY_RAGE_CPU_CULL"] = cfg.rage_cpu_cull
     if cfg.soft_views:
         env["VICTORY_SOFT_VIEWS"] = "copies"
     if cfg.fullscreen:

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from core import (
     DEFAULT_CACHE_DIR,
+    DEFAULT_CITIZEN_DIR,
     DEFAULT_POTATO_EXE,
     DEFAULT_POTATO_SETTINGS_SRC,
     DEFAULT_RX580_EXE,
@@ -618,6 +619,47 @@ class EngineDeckTests(unittest.TestCase):
             self.assertTrue(any("restaurado" in n for n in notes2))
             self.assertFalse(bak_p.exists())
             self.assertEqual(settings_p.read_text(encoding="utf-8"), "<user-original-settings/>")
+
+    def test_citizen_fps_pack_and_rage_cpu_cull_toggles(self) -> None:
+        self.assertTrue((DEFAULT_CITIZEN_DIR / "common" / "data" / "visualsettings.xbs.dat").is_file())
+
+        # Default nitido keeps Citizen FPS Pack and RAGE CPU Cull OFF
+        cfg = LauncherConfig(engine="nvidia")
+        env_default = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=16.0)
+        self.assertFalse(cfg.citizen_fps_pack)
+        self.assertEqual(cfg.rage_cpu_cull, "off")
+        self.assertNotIn("VICTORY_CITIZEN_DIR", env_default)
+        self.assertNotIn("VICTORY_RAGE_CPU_CULL", env_default)
+
+        # POTATO MAXIMO enables Citizen FPS Pack + RAGE CPU Cull = 2 automatically
+        cfg.apply_preset("potato")
+        self.assertTrue(cfg.citizen_fps_pack)
+        self.assertEqual(cfg.rage_cpu_cull, "2")
+        env_potato = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=8.0)
+        self.assertTrue(env_potato.get("VICTORY_CITIZEN_DIR", "").endswith(str(Path("mods") / "citizen")))
+        self.assertEqual(env_potato.get("VICTORY_RAGE_CPU_CULL"), "2")
+
+        # User can cleanly toggle Citizen FPS Pack OFF and CPU Cull to 1 even inside Potato
+        cfg.citizen_fps_pack = False
+        cfg.rage_cpu_cull = "1"
+        env_custom = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=8.0)
+        self.assertNotIn("VICTORY_CITIZEN_DIR", env_custom)
+        self.assertEqual(env_custom.get("VICTORY_RAGE_CPU_CULL"), "1")
+
+        # Switching back to nitido/qualidade cleanly disables both overrides
+        cfg.apply_preset("qualidade")
+        self.assertFalse(cfg.citizen_fps_pack)
+        self.assertEqual(cfg.rage_cpu_cull, "off")
+
+        # Save/load roundtrip + invalid value sanitization
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "cfg.json"
+            cfg.citizen_fps_pack = True
+            cfg.rage_cpu_cull = "99"
+            cfg.save(p)
+            loaded = LauncherConfig.load(p)
+            self.assertTrue(loaded.citizen_fps_pack)
+            self.assertEqual(loaded.rage_cpu_cull, "off")
 
 
 if __name__ == "__main__":

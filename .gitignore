@@ -84,3 +84,13 @@
 !/launcher/preview/deck-config-rx580.png
 !/launcher/preview/deck-updates.png
 !/launcher/preview/deck-deps.png
+!/mods/
+/mods/*
+!/mods/citizen/
+/mods/citizen/*
+!/mods/citizen/README.md
+!/mods/citizen/common/
+/mods/citizen/common/*
+!/mods/citizen/common/data/
+/mods/citizen/common/data/*
+!/mods/citizen/common/data/visualsettings.xbs.dat
