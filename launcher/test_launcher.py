@@ -481,14 +481,24 @@ class EngineDeckTests(unittest.TestCase):
         )
         for k, expected in (
             ("VICTORY_LOW_MEM", "potato"),
+            ("VICTORY_NO_SHADOWS", "1"),
+            ("VICTORY_POTATO_EXTREME", "1"),
+            ("VICTORY_LOD_SCALE", "0.05"),
+            ("VICTORY_SMALL_CULL", "16.0"),
+            ("VICTORY_VEHICLE_LOD_BIAS", "4.0"),
+            ("VICTORY_TEXTURE_MAX", "32"),
+            ("VICTORY_TEXTURE_MIN_LOD", "cap"),
+            ("VICTORY_MAX_ANISO", "1"),
+            ("VICTORY_AMBIENT", "0.6"),
             ("VICTORY_XMEM_PAGE_FILES", "1"),
             ("VICTORY_CARD_CPU_FILE", "1"),
             ("VICTORY_WS_TRIM_WATCHDOG", "1"),
-            ("VICTORY_WS_TRIM_MB", "3200"),
+            ("VICTORY_WS_TRIM_MB", "3600"),
+            ("VICTORY_WS_TRIM_3D_MB", "1800"),
             ("VICTORY_WS_TRIM_COOLDOWN_S", "2"),
             ("VICTORY_COMMIT_GROWTH", "0"),
             ("VICTORY_COMMIT_FLOOR_MB", "2048"),
-            ("VICTORY_LEVELS_ON_DEMAND", "1"),
+            ("VICTORY_LEVELS_ON_DEMAND", "0"),
             ("VICTORY_POOL_SMALL", "1"),
             ("VICTORY_SAMPLED_EVICT", "1"),
             ("VICTORY_SLOT_EVICT", "1"),
@@ -496,18 +506,20 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_WINDOW_GROW", "0"),
             ("VICTORY_SPARE_BLOCKS", "0"),
             ("VICTORY_DYNAMIC_SLOTS", "65536"),
-            ("VICTORY_TEXTURE_MAX", "64"),
             ("VICTORY_TEXTURE_SOFT_MB", "256"),
-            ("VICTORY_CARD_ALL", "1"),
-            ("VICTORY_CARD_BUFFERS_MB", "1792"),
-            ("VICTORY_CARD_WINDOWS_MB", "1408"),
-            ("VICTORY_WINDOWS_BAR_MB", "2816"),
-            ("VICTORY_TEXTURE_ROOM_PERCENT", "74"),
+            ("VICTORY_CARD_ALL", "0"),
+            ("VICTORY_CARD_BUFFERS_MB", "1536"),
+            ("VICTORY_CARD_WINDOWS_MB", "768"),
+            ("VICTORY_WINDOWS_BAR_MB", "2048"),
+            ("VICTORY_TEXTURE_ROOM_PERCENT", "70"),
             ("VICTORY_PIPELINE_WORKERS", "1"),
             ("VICTORY_DSTORAGE_WORKERS", "4"),
             ("VICTORY_WINDOW_MAX", "1280x720"),
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
+        self.assertNotIn("VICTORY_LOW_SHADOWS", nv_env)
+        self.assertIn("skip-optijuegos-ultra.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
+        self.assertTrue(DEFAULT_POTATO_SETTINGS_SRC.name == "settings-optijuegos-ultra.xml")
         if DEFAULT_POTATO_EXE.exists():
             self.assertEqual(nv.active_exe(), str(DEFAULT_POTATO_EXE))
 
