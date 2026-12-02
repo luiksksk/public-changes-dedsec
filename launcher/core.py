@@ -1253,9 +1253,10 @@ def build_victory_env(
             env["VICTORY_FIDELITYFX_DIR"] = str(ffx_dir)
 
     if cfg.is_potato_preset():
-        # Verified VIctory v22 Nuclear Potato ("Modo Calculadora / Versao Bosta Maxima", x86-64-v3) recipe,
-        # proven live in 8 GB physical RAM on BOTH Open World Jason (Exp 24b: 16.4 NATIVE / 1,526 draws, 1,638 MiB PF)
-        # and Prison (Exp 25: 17.8 NATIVE / 27 peak / 1,057-1,402 draws, 1,747 MiB PF, 3.6 GiB free RAM, bald/16px clay!).
+        # Verified VIctory v22 Nuclear Potato + CPU Turbo ("Modo Calculadora / Versao Bosta Maxima", x86-64-v3)
+        # recipe, proven live in 8 GB physical RAM on BOTH Open World Jason (Exp 26c/28: 16.8-19.5 NATIVE / 31-32 peak,
+        # CPU 66-88%, SUB 35 ms, DROP 0, 4.0 GiB free RAM, 1,569-1,613 MiB PF) and Prison (Exp 29: 16.9 FPS 5s / 26 peak,
+        # CPU 66-72%, SUB 31 ms, 3.7 GiB free RAM, 1,774 MiB PF, + live F4 Mod & Turbo Menu!).
         tiny_ram = ram_gib <= 10.5
         if vram_tier == "6gb":
             p_buf, p_win, p_bar, p_room, p_send_bar = "512", "512", "512", "70", "0"
@@ -1277,6 +1278,7 @@ def build_victory_env(
                 "VICTORY_TEXTURE_MIN_LOD": "cap",
                 "VICTORY_MAX_ANISO": "1",
                 "VICTORY_AMBIENT": "0.6",
+                "VICTORY_PROCESS_MEMORY": "0",
                 "VICTORY_XMEM_PAGE_FILES": "1",
                 "VICTORY_CARD_CPU_LAZY": "1",
                 "VICTORY_CARD_CPU_FILE": "1",
@@ -1300,9 +1302,11 @@ def build_victory_env(
                 "VICTORY_KEEP_FREED": "0",
                 "VICTORY_SPARE_SCALE": "1",
                 "VICTORY_LIST_LAZY": "1",
-                "VICTORY_LIST_POOL_IDLE_S": "5",
+                "VICTORY_LIST_POOL_IDLE_S": "15",
+                "VICTORY_CARD_WINDOWS_IDLE_MS": "15000",
+                "VICTORY_BUFFER_COPY_IDLE_S": "15",
                 "VICTORY_ALLOCATOR_TRIM": "1",
-                "VICTORY_ALLOCATOR_TRIM_S": "10",
+                "VICTORY_ALLOCATOR_TRIM_S": "25",
                 "VICTORY_BUFFERS_AHEAD": "0",
                 "VICTORY_UPLOAD_AHEAD": "0",
                 "VICTORY_PRELUDE_AHEAD": "0",
@@ -1326,6 +1330,20 @@ def build_victory_env(
                 "VICTORY_DSTORAGE_RAM_CACHE_MB": "0",
                 "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "32",
                 "VICTORY_DSTORAGE_STAGING_MB": "32",
+                "VICTORY_THIN_THREADS": "4",
+                "VICTORY_WIDE_THREADS": "4",
+                "VICTORY_HELPER_PRIORITY": "1",
+                "VICTORY_SUBMIT_SPLIT": "1",
+                "VICTORY_OFF_LINE": "1",
+                "VICTORY_THIN_COALESCE": "1",
+                "VICTORY_ROOT_SAME": "1",
+                "VICTORY_ROOT_TAILS": "1",
+                "VICTORY_SHARED_TABLES": "1",
+                "VICTORY_SAME_TABLES": "1",
+                "VICTORY_DUE_INDEX": "1",
+                "VICTORY_TEXSPK_PASS_MS": "8",
+                "VICTORY_TEXTURE_STAGE_MS": "8",
+                "VICTORY_BUFFER_POOL": "0",
                 "VICTORY_WINDOW_MAX": "1280x720",
             }
         )

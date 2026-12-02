@@ -546,6 +546,26 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(rdna_env["VICTORY_LOW_MEM"], "potato")
         self.assertEqual(rdna_env["VICTORY_XMEM_PAGE_FILES"], "1")
         self.assertEqual(rdna_env["VICTORY_CARD_BUFFERS_MB"], "1024")
+        # Verified Onda 15 CPU Turbo switches in Potato mode (zero RAM overhead)
+        for ck in (
+            "VICTORY_SUBMIT_SPLIT",
+            "VICTORY_OFF_LINE",
+            "VICTORY_THIN_COALESCE",
+            "VICTORY_ROOT_SAME",
+            "VICTORY_ROOT_TAILS",
+            "VICTORY_SHARED_TABLES",
+            "VICTORY_SAME_TABLES",
+            "VICTORY_DUE_INDEX",
+            "VICTORY_HELPER_PRIORITY",
+        ):
+            self.assertEqual(rdna_env[ck], "1", f"{ck} must be enabled in Potato CPU Turbo mode")
+        self.assertEqual(rdna_env["VICTORY_PROCESS_MEMORY"], "0")
+        self.assertEqual(rdna_env["VICTORY_THIN_THREADS"], "4")
+        self.assertEqual(rdna_env["VICTORY_WIDE_THREADS"], "4")
+        self.assertEqual(rdna_env["VICTORY_TEXSPK_PASS_MS"], "8")
+        self.assertEqual(rdna_env["VICTORY_TEXTURE_STAGE_MS"], "8")
+        self.assertEqual(rdna_env["VICTORY_LIST_POOL_IDLE_S"], "15")
+        self.assertEqual(rdna_env["VICTORY_CARD_WINDOWS_IDLE_MS"], "15000")
 
         # 5. AMD RX 580 / 4 GB MacBook Pro (Radeon Pro 5300M) Potato clamps L0 to 1024 MiB, mip_drop=3, audio off
         self.assertEqual(classify_gpu_engine("AMD Radeon Pro 5300M"), ("amd_rx580", False))
