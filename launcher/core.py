@@ -485,10 +485,11 @@ class LauncherConfig:
     mem_clean_threshold_mb: int = 3584
     warm_jobs: int = 4
     shader_jobs: int = 8
-    # GitHub Auto-Updater settings
+    # GitHub Auto-Updater & Backup Mirror settings
     github_repo: str = "luiksksk/public-changes-dedsec"
     github_branch: str = "main"
     github_token: str = ""
+    mirror_url: str = ""
 
     def is_potato_preset(self) -> bool:
         return self.preset in POTATO_PRESETS

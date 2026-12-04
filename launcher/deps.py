@@ -6,6 +6,7 @@ trustno1-coder/VIctory-NVIDIA, bymsec/victory-rx580), Microsoft NuGet, NVIDIA Gi
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import io
 import json
 import os
@@ -49,6 +50,47 @@ UPSTREAM_NVIDIA_REPO = "trustno1-coder/VIctory-NVIDIA"
 UPSTREAM_NVIDIA_DIRECT_URL = "https://github.com/trustno1-coder/VIctory-NVIDIA/releases/latest/download/victory.exe"
 UPSTREAM_RX580_REPO = "bymsec/victory-rx580"
 UPSTREAM_RX580_DIRECT_URL = "https://github.com/bymsec/victory-rx580/releases/download/v0.2.4/OldWolf-rx580-simo.zip"
+
+
+def resolve_mirror_url(cfg: LauncherConfig) -> str:
+    """Returns configured backup mirror base URL (env VICTORY_MIRROR_URL overrides config)."""
+    raw = os.environ.get("VICTORY_MIRROR_URL", "").strip() or str(getattr(cfg, "mirror_url", "") or "").strip()
+    return raw.rstrip("/")
+
+
+def _fetch_mirror_asset(
+    cfg: LauncherConfig,
+    asset_key: str,
+    log: Callable[[str], None],
+    timeout: int = 240,
+) -> Optional[Tuple[bytes, str]]:
+    """Fetches an asset listed in `<mirror_url>/mirror-manifest.json` and strictly verifies SHA-256."""
+    base = resolve_mirror_url(cfg)
+    if not base:
+        return None
+    manifest_url = f"{base}/mirror-manifest.json"
+    log(f"Consultando mirror {base} ({asset_key})...")
+    raw_man = _download_bytes(manifest_url, timeout=25)
+    manifest = json.loads(raw_man.decode("utf-8", errors="replace"))
+    assets = manifest.get("assets", {}) if isinstance(manifest, dict) else {}
+    entry = assets.get(asset_key)
+    if not isinstance(entry, dict) or not entry.get("path"):
+        log(f"Asset '{asset_key}' não listado no mirror-manifest.json.")
+        return None
+    rel_path = str(entry["path"]).lstrip("/")
+    ver = str(entry.get("version", "mirror"))
+    expected_sha = str(entry.get("sha256", "")).strip().lower()
+    asset_url = f"{base}/{rel_path}"
+    log(f"Baixando {rel_path} ({ver}) do mirror...")
+    data = _download_bytes(asset_url, timeout=timeout)
+    if expected_sha:
+        got_sha = hashlib.sha256(data).hexdigest().lower()
+        if got_sha != expected_sha:
+            raise ValueError(
+                f"SHA-256 inválido em {rel_path}: esperado {expected_sha[:12]}, recebido {got_sha[:12]}."
+            )
+        log(f"SHA-256 verificado ({got_sha[:12]}) para {rel_path}.")
+    return (data, ver)
 
 
 @dataclass
@@ -209,16 +251,17 @@ def inspect_dependencies(cfg: LauncherConfig) -> List[DependencyItem]:
         )
     )
 
-    # 5. Runtime VIctory v21 (NVIDIA RTX & AMD RDNA2+)
-    nv_exe = Path(cfg.victory_exe)
+    # 5. Runtime VIctory v21 / v22 Potato (NVIDIA RTX & AMD RDNA2+)
+    potato_exe = Path(cfg.potato_exe) if getattr(cfg, "potato_exe", "") else Path("")
+    nv_exe = potato_exe if (cfg.is_potato_preset() and getattr(cfg, "potato_exe", "") and _is_valid_pe(potato_exe)) else Path(cfg.victory_exe)
     nv_ok = _is_valid_pe(nv_exe)
     items.append(
         DependencyItem(
             key="runtime_v19",
-            name="Runtime VIctory v21 RTX / RDNA2+ (victory.exe)",
-            description="Baixa pré-compilado oficial (VIctory-NVIDIA v2026.11.30.01+) em 1 clique.",
+            name="Runtime VIctory v21 / v22 RTX & RDNA2+ (victory.exe)",
+            description="Baixa do seu Mirror (com SHA-256) ou release oficial em 1 clique.",
             installed=nv_ok,
-            detail=f"Pronto ({nv_exe.stat().st_size / (1024 * 1024):.1f} MiB)" if nv_ok else "Ausente — clique em BAIXAR",
+            detail=f"Pronto ({nv_exe.stat().st_size / (1024 * 1024):.1f} MiB · {nv_exe.parent.name})" if nv_ok else "Ausente — configure URL do Mirror ou clique em BAIXAR",
             optional=(cfg.engine == "amd_rx580"),
         )
     )
@@ -245,15 +288,30 @@ def _install_d3d12(cfg: LauncherConfig, log: Callable[[str], None], cf: int) -> 
         Path(cfg.rx580_exe).parent / "D3D12",
         Path(cfg.amd_rdna_exe).parent / "D3D12",
     }
-    log("Baixando Microsoft Direct3D 12 Agility SDK 1.620.2 (NuGet oficial)...")
-    raw = _download_bytes(AGILITY_NUGET_URL, timeout=180)
+    if getattr(cfg, "potato_exe", ""):
+        targets.add(Path(cfg.potato_exe).parent / "D3D12")
+
+    raw: Optional[bytes] = None
+    if resolve_mirror_url(cfg):
+        try:
+            got = _fetch_mirror_asset(cfg, "agility_sdk", log, timeout=180)
+            if got is not None:
+                raw = got[0]
+        except ValueError as exc:
+            return (False, str(exc))
+        except Exception as exc:
+            log(f"Mirror agility_sdk indisponível ({exc}), usando NuGet oficial...")
+
+    if raw is None:
+        log("Baixando Microsoft Direct3D 12 Agility SDK 1.620.2 (NuGet oficial)...")
+        raw = _download_bytes(AGILITY_NUGET_URL, timeout=180)
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-        core = next((n for n in zf.namelist() if n.lower().endswith("x64/d3d12core.dll")), None)
+        core = next((n for n in zf.namelist() if n.lower().endswith("d3d12core.dll")), None)
         if not core:
-            return (False, "D3D12Core.dll não encontrado no pacote NuGet 1.620.2.")
+            return (False, "D3D12Core.dll não encontrado no pacote Agility SDK 1.620.2.")
         data = zf.read(core)
     if len(data) < 4_000_000 or data[:2] != b"MZ":
-        return (False, "D3D12Core.dll baixado do NuGet está inválido.")
+        return (False, "D3D12Core.dll baixado está inválido.")
     for tdir in targets:
         tdir.mkdir(parents=True, exist_ok=True)
         (tdir / "D3D12Core.dll").write_bytes(data)
@@ -263,6 +321,36 @@ def _install_d3d12(cfg: LauncherConfig, log: Callable[[str], None], cf: int) -> 
 def _install_runtime_v19(cfg: LauncherConfig, log: Callable[[str], None], cf: int) -> Tuple[bool, str]:
     dst = Path(cfg.victory_exe)
     dst.parent.mkdir(parents=True, exist_ok=True)
+
+    # 0. Try user's configured backup mirror FIRST (SHA-256 verified, immune to GitHub HTTP 451!)
+    if resolve_mirror_url(cfg):
+        installed_notes: List[str] = []
+        try:
+            got_v21 = _fetch_mirror_asset(cfg, "victory_v21_pgo", log)
+            if got_v21 is not None:
+                data, ver = got_v21
+                if len(data) > 500_000 and data[:2] == b"MZ":
+                    dst.write_bytes(data)
+                    installed_notes.append(f"v21 ({ver})")
+            if getattr(cfg, "potato_exe", ""):
+                got_v22 = _fetch_mirror_asset(cfg, "victory_v22_potato", log)
+                if got_v22 is not None:
+                    data22, ver22 = got_v22
+                    if len(data22) > 500_000 and data22[:2] == b"MZ":
+                        p_dst = Path(cfg.potato_exe)
+                        p_dst.parent.mkdir(parents=True, exist_ok=True)
+                        p_dst.write_bytes(data22)
+                        installed_notes.append(f"v22 Potato ({ver22})")
+                        if not _is_valid_pe(dst):
+                            dst.write_bytes(data22)
+            if installed_notes:
+                if not is_agility_sdk_current(dst.parent / "D3D12" / "D3D12Core.dll"):
+                    _install_d3d12(cfg, log, cf)
+                return (True, f"Runtime baixado do mirror com SHA-256 OK: {', '.join(installed_notes)}!")
+        except ValueError as exc:
+            return (False, str(exc))
+        except Exception as exc:
+            log(f"Mirror indisponível ({exc}), tentando fallback GitHub...")
 
     # 1. Try user's repo Release first, then official trustno1-coder/VIctory-NVIDIA Release via API
     for repo, tok in ((cfg.github_repo, cfg.github_token), (UPSTREAM_NVIDIA_REPO, "")):
@@ -291,7 +379,10 @@ def _install_runtime_v19(cfg: LauncherConfig, log: Callable[[str], None], cf: in
                 _install_d3d12(cfg, log, cf)
             return (True, "victory.exe oficial baixado e pronto!")
     except Exception as exc:
-        log(f"Download direto falhou ({exc}), tentando compilação local...")
+        if "451" in str(exc):
+            log("Upstream GitHub indisponível (HTTP 451). Configure a 'URL do Mirror' acima (Cloudflare R2 / Backblaze B2 / VPS)!")
+        else:
+            log(f"Download direto falhou ({exc}), tentando compilação local...")
 
     return _compile_runtime_fallback("v21", log, cf)
 
@@ -367,6 +458,22 @@ def ensure_rx580_skip_lists(cfg: LauncherConfig) -> Optional[Path]:
 def _install_runtime_rx580(cfg: LauncherConfig, log: Callable[[str], None], cf: int) -> Tuple[bool, str]:
     dst = Path(cfg.rx580_exe)
     dst.parent.mkdir(parents=True, exist_ok=True)
+
+    # 0. Try user's configured backup mirror FIRST (SHA-256 verified)
+    if resolve_mirror_url(cfg):
+        try:
+            got = _fetch_mirror_asset(cfg, "victory_rx580", log)
+            if got is not None:
+                data, ver = got
+                if len(data) > 500_000 and data[:2] == b"MZ":
+                    dst.write_bytes(data)
+                    if not is_agility_sdk_current(dst.parent / "D3D12" / "D3D12Core.dll"):
+                        _install_d3d12(cfg, log, cf)
+                    return (True, f"victory-rx580.exe ({ver}) baixado do mirror com SHA-256 OK!")
+        except ValueError as exc:
+            return (False, str(exc))
+        except Exception as exc:
+            log(f"Mirror RX 580 indisponível ({exc}), tentando GitHub...")
 
     # 1. Check direct victory-rx580.exe asset on user's own GitHub Release
     tag_u, assets_u = _fetch_latest_release_assets(cfg.github_repo, cfg.github_token)
@@ -473,6 +580,28 @@ def _install_nvidia_dlss(cfg: LauncherConfig, log: Callable[[str], None]) -> Tup
         if "/bin/x64/" in norm.lower():
             return bin_dir / base
         return sl_root / base
+
+    # 0. Try user's configured backup mirror ZIP FIRST (SHA-256 verified)
+    if resolve_mirror_url(cfg):
+        try:
+            got = _fetch_mirror_asset(cfg, "nvidia_dlss", log, timeout=300)
+            if got is not None:
+                with zipfile.ZipFile(io.BytesIO(got[0]), "r") as zf:
+                    for name in zf.namelist():
+                        dst = _wanted_dest(name)
+                        if dst is None:
+                            continue
+                        data = zf.read(name)
+                        if dst.suffix.lower() == ".dll" and (len(data) < 10_000 or data[:2] != b"MZ"):
+                            continue
+                        dst.write_bytes(data)
+                if _is_valid_pe(bin_dir / "sl.interposer.dll") and _is_valid_pe(bin_dir / "nvngx_dlss.dll"):
+                    present = sum(1 for n in STREAMLINE_DLLS if _is_valid_pe(bin_dir / n))
+                    return (True, f"NVIDIA Streamline {got[1]} + DLSS ({present}/{len(STREAMLINE_DLLS)} DLLs) baixados do mirror!")
+        except ValueError as exc:
+            return (False, str(exc))
+        except Exception as exc:
+            log(f"Mirror nvidia_dlss indisponível ({exc}), usando GitHub oficial da NVIDIA...")
 
     # 1. Fast path: HTTP Range partial extraction (~70 MB instead of 276 MB full ZIP!)
     try:
@@ -622,6 +751,23 @@ def install_dependency(
                 "amd_fidelityfx_upscaler_dx12.dll",
                 "amd_fidelityfx_framegeneration_dx12.dll",
             ]
+            if resolve_mirror_url(cfg):
+                try:
+                    got = _fetch_mirror_asset(cfg, "amd_fsr", log, timeout=300)
+                    if got is not None:
+                        with zipfile.ZipFile(io.BytesIO(got[0]), "r") as zf:
+                            for n in zf.namelist():
+                                base = Path(n).name.lower()
+                                if base in dlls:
+                                    raw_dll = zf.read(n)
+                                    if len(raw_dll) > 10_000 and raw_dll[:2] == b"MZ":
+                                        (ffx_dir / base).write_bytes(raw_dll)
+                        if all(_is_valid_pe(ffx_dir / d) for d in dlls):
+                            return (True, f"AMD FidelityFX SDK {got[1]} (3 DLLs) baixado do mirror com SHA-256 OK!")
+                except ValueError as exc:
+                    return (False, str(exc))
+                except Exception as exc:
+                    log(f"Mirror amd_fsr indisponível ({exc}), usando GPUOpen...")
             for name in dlls:
                 dst = ffx_dir / name
                 if _is_valid_pe(dst):

@@ -717,6 +717,109 @@ class EngineDeckTests(unittest.TestCase):
         self.assertTrue(should_auto_trim_ram(used_pct=72, total_gib=16.0, free_gib=4.4, is_potato=False))
         self.assertTrue(should_auto_trim_ram(used_pct=80, total_gib=24.0, free_gib=5.2, is_potato=False))
 
+    def test_mirror_download_and_sha256_verification(self) -> None:
+        import functools
+        import hashlib
+        import http.server
+        import io
+        import json
+        import threading
+        import zipfile
+        from deps import install_dependency, resolve_mirror_url
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            mirror_dir = root / "mirror"
+            (mirror_dir / "runtimes").mkdir(parents=True)
+            (mirror_dir / "sdks").mkdir(parents=True)
+
+            # Build tiny valid-format PE payloads (>500 KiB for exes, >4 MiB for D3D12Core.dll)
+            exe_v21 = b"MZ" + b"V21" + b"\x00" * 520_000
+            exe_v22 = b"MZ" + b"V22" + b"\x00" * 520_000
+            exe_rx = b"MZ" + b"RX5" + b"\x00" * 520_000
+            d3d_dll = b"MZ" + b"D3D" + b"\x00" * 4_100_000
+            ffx_dll = b"MZ" + b"FFX" + b"\x00" * 20_000
+
+            (mirror_dir / "runtimes" / "victory-v21-pgo.exe").write_bytes(exe_v21)
+            (mirror_dir / "runtimes" / "victory-v22-potato.exe").write_bytes(exe_v22)
+            (mirror_dir / "runtimes" / "victory-rx580.exe").write_bytes(exe_rx)
+
+            agility_zip_path = mirror_dir / "sdks" / "agility-sdk-1.620.2.zip"
+            with zipfile.ZipFile(agility_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("D3D12/D3D12Core.dll", d3d_dll)
+
+            ffx_zip_path = mirror_dir / "sdks" / "fidelityfx-v2.4.0.zip"
+            with zipfile.ZipFile(ffx_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                for nm in (
+                    "amd_fidelityfx_loader_dx12.dll",
+                    "amd_fidelityfx_upscaler_dx12.dll",
+                    "amd_fidelityfx_framegeneration_dx12.dll",
+                ):
+                    zf.writestr(nm, ffx_dll)
+
+            def h_file(p: Path) -> str:
+                return hashlib.sha256(p.read_bytes()).hexdigest()
+
+            manifest = {
+                "schema": 1,
+                "assets": {
+                    "victory_v21_pgo": {"path": "runtimes/victory-v21-pgo.exe", "version": "v21-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-v21-pgo.exe")},
+                    "victory_v22_potato": {"path": "runtimes/victory-v22-potato.exe", "version": "v22-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-v22-potato.exe")},
+                    "victory_rx580": {"path": "runtimes/victory-rx580.exe", "version": "rx-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-rx580.exe")},
+                    "agility_sdk": {"path": "sdks/agility-sdk-1.620.2.zip", "version": "1.620.2", "sha256": h_file(agility_zip_path)},
+                    "amd_fsr": {"path": "sdks/fidelityfx-v2.4.0.zip", "version": "2.4.0", "sha256": h_file(ffx_zip_path)},
+                },
+            }
+            (mirror_dir / "mirror-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            class QuietHandler(http.server.SimpleHTTPRequestHandler):
+                def log_message(self, format: str, *args: object) -> None:
+                    pass
+
+            handler = functools.partial(QuietHandler, directory=str(mirror_dir))
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                install_root = root / "install"
+                cfg = LauncherConfig(
+                    engine="nvidia",
+                    preset="potato",
+                    victory_exe=str(install_root / "bin-v21-pgo" / "victory.exe"),
+                    potato_exe=str(install_root / "bin-v22-potato" / "victory.exe"),
+                    amd_rdna_exe=str(install_root / "bin-v21-pgo" / "victory.exe"),
+                    rx580_exe=str(install_root / "bin-amd-rx580" / "victory-rx580.exe"),
+                    mirror_url=f"http://127.0.0.1:{port}/",
+                )
+                self.assertEqual(resolve_mirror_url(cfg), f"http://127.0.0.1:{port}")
+
+                # 1. Valid downloads with SHA-256 verification pass for runtime_v19 (v21+v22+D3D12), rx580, and amd_fsr
+                ok_nv, msg_nv = install_dependency("runtime_v19", cfg)
+                self.assertTrue(ok_nv, msg_nv)
+                self.assertEqual(Path(cfg.victory_exe).read_bytes(), exe_v21)
+                self.assertEqual(Path(cfg.potato_exe).read_bytes(), exe_v22)
+                self.assertEqual((Path(cfg.potato_exe).parent / "D3D12" / "D3D12Core.dll").read_bytes(), d3d_dll)
+
+                ok_rx, msg_rx = install_dependency("runtime_rx580", cfg)
+                self.assertTrue(ok_rx, msg_rx)
+                self.assertEqual(Path(cfg.rx580_exe).read_bytes(), exe_rx)
+
+                ok_fsr, msg_fsr = install_dependency("amd_fsr", cfg)
+                self.assertTrue(ok_fsr, msg_fsr)
+                self.assertEqual((Path(cfg.rx580_exe).parent / "fidelityfx" / "amd_fidelityfx_loader_dx12.dll").read_bytes(), ffx_dll)
+
+                # 2. Tampered SHA-256 MUST be rejected and must NOT overwrite the target binary
+                bad_rx = mirror_dir / "runtimes" / "victory-rx580.exe"
+                bad_rx.write_bytes(b"MZ" + b"BAD" + b"\x00" * 520_000)
+                ok_bad, msg_bad = install_dependency("runtime_rx580", cfg)
+                self.assertFalse(ok_bad)
+                self.assertIn("SHA-256", msg_bad)
+                self.assertEqual(Path(cfg.rx580_exe).read_bytes(), exe_rx)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

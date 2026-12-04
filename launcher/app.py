@@ -2077,7 +2077,7 @@ class VictoryEngineDeckApp:
         win.title("Gerenciador de Dependências · VIctory Engine Deck")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 680, 622
+        mw, mh = 680, 668
         px = self.root.winfo_x() + (WIN_W - mw) // 2
         py = max(12, self.root.winfo_y() + (WIN_H - mh) // 2)
         win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
@@ -2091,11 +2091,59 @@ class VictoryEngineDeckApp:
         tk.Label(outer, text="BAIXAR E VERIFICAR DEPENDÊNCIAS", bg=C_MODAL, fg=hex_acc, font=("Segoe UI", 12, "bold")).pack(anchor="w")
         tk.Label(
             outer,
-            text="Baixa os runtimes oficiais (v21 / RX 580) e SDKs (Direct3D 12, NVIDIA DLSS, AMD FidelityFX) em 1 clique.",
+            text="Baixa os runtimes oficiais (v21/v22 / RX 580) e SDKs (Direct3D 12, NVIDIA DLSS, AMD FidelityFX) em 1 clique.",
             bg=C_MODAL,
             fg=C_MUTED,
             font=("Segoe UI", 8),
-        ).pack(anchor="w", pady=(2, 10))
+        ).pack(anchor="w", pady=(2, 8))
+
+        mirror_row = tk.Frame(outer, bg="#131B2A", highlightbackground="#25344E", highlightthickness=1, padx=10, pady=6)
+        mirror_row.pack(fill="x", pady=(0, 8))
+        tk.Label(
+            mirror_row,
+            text="Mirror URL (R2 / B2 / VPS):",
+            bg="#131B2A",
+            fg=C_TEXT,
+            font=("Segoe UI", 8, "bold"),
+        ).pack(side="left", padx=(0, 8))
+        mirror_var = tk.StringVar(value=getattr(self.cfg, "mirror_url", ""))
+        mirror_entry = tk.Entry(
+            mirror_row,
+            textvariable=mirror_var,
+            bg="#0A0E16",
+            fg=C_TEXT,
+            insertbackground=C_TEXT,
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground="#25344E",
+            font=("Consolas", 8),
+        )
+        mirror_entry.pack(side="left", fill="x", expand=True, padx=(0, 8), ipady=3)
+
+        def save_mirror_url(silent: bool = False) -> None:
+            self.cfg.mirror_url = mirror_var.get().strip().rstrip("/")
+            self.cfg.save()
+            if not silent:
+                append_log(
+                    f"Mirror URL salvo: {self.cfg.mirror_url}"
+                    if self.cfg.mirror_url
+                    else "Mirror URL limpo (usando fontes oficiais)."
+                )
+
+        tk.Button(
+            mirror_row,
+            text="SALVAR",
+            bg="#1D2A40",
+            fg=C_TEXT,
+            activebackground="#2E466A",
+            activeforeground="#FFFFFF",
+            relief="flat",
+            padx=10,
+            pady=3,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+            command=save_mirror_url,
+        ).pack(side="right")
 
         list_frame = tk.Frame(outer, bg=C_MODAL)
         list_frame.pack(fill="x")
@@ -2165,6 +2213,7 @@ class VictoryEngineDeckApp:
         def run_install(keys: List[str], label: str, skip_if_ok: bool = False) -> None:
             if busy["flag"]:
                 return
+            save_mirror_url(silent=True)
             busy["flag"] = True
             render_list()
             append_log(f"Iniciando: {label}...")
