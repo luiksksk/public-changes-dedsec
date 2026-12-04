@@ -1403,8 +1403,7 @@ def build_victory_env(
                 "VICTORY_WIDE_THREADS": "4",
                 "VICTORY_LAND_THREADS": "3",
                 "VICTORY_HELPER_PRIORITY": "1",
-                # Onda 18 verified CPU/UMA wins (exp52a/exp53f/exp54e: 13.98 -> 16.88 FPS 60s before PGO,
-                # median 73.2 -> 58.3 ms, preparing 41.4 -> 34.6 ms, draws 1797 -> 1630-1668):
+                # Onda 18 verified CPU/UMA wins (exp55a/exp55b: 16.78 FPS Open World / 17.37 FPS Prison):
                 "VICTORY_STARTUP_PRIORITIES": "1",
                 "VICTORY_TITLE_AFFINITY": "free",
                 "VICTORY_RAGE_SPIN_CAP": "64",
@@ -1416,6 +1415,13 @@ def build_victory_env(
                 "VICTORY_SHARED_TABLES": "1",
                 "VICTORY_SAME_TABLES": "1",
                 "VICTORY_DUE_INDEX": "1",
+                # Onda 19 verified CPU/stutter wins (exp56a/exp57a/exp57b: 17.85 FPS 60s / 18.00 FPS 30s
+                # Open World, p95 75.2 ms, >100 ms 1.0% [-64%], 0 mid-game 210 MB PipelineLibrary saves):
+                "VICTORY_DSP_CONVOLVE": "0",
+                "VICTORY_DSTORAGE_POLL_WAIT_US": "500",
+                "VICTORY_LIBRARY_SAVE_S": "300",
+                "VICTORY_LIBRARY_SAVE_QUIET": "5000",
+                "VICTORY_KEEP_SHOWN": "1",
                 "VICTORY_WINDOW_MAX": "1280x720",
             }
         )

@@ -536,6 +536,11 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_DSTORAGE_WORKERS", "4"),
             ("VICTORY_DSTORAGE_RAM_CACHE_MB", "32"),
             ("VICTORY_DSTORAGE_SLAB_BUDGET_MB", "64"),
+            ("VICTORY_DSP_CONVOLVE", "0"),
+            ("VICTORY_DSTORAGE_POLL_WAIT_US", "500"),
+            ("VICTORY_LIBRARY_SAVE_S", "300"),
+            ("VICTORY_LIBRARY_SAVE_QUIET", "5000"),
+            ("VICTORY_KEEP_SHOWN", "1"),
             ("VICTORY_WINDOW_MAX", "1280x720"),
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
