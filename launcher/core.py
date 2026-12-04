@@ -154,6 +154,8 @@ DEFAULT_SKIP_FILE = _first_existing(
     fallback=APP_ROOT / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
 )
 DEFAULT_POTATO_SKIP_FILE = _first_existing(
+    APP_ROOT / "perf-profiles" / "skip-optijuegos-v3.txt",
+    LAB_DIR / "perf-profiles" / "skip-optijuegos-v3.txt",
     APP_ROOT / "perf-profiles" / "skip-optijuegos-nuclear.txt",
     LAB_DIR / "perf-profiles" / "skip-optijuegos-nuclear.txt",
     APP_ROOT / "perf-profiles" / "skip-optijuegos-ultra.txt",
@@ -300,7 +302,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
         },
         "potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Citizen + Cull + F4 Carros",
+            "subtitle": "Citizen v3 + Chão Liso + F4 Pro",
             "dlss_mode": "ultraperformance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -309,7 +311,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "ambient": "0.6",
             "rage_low_shadows": "off",
             "rage_low_volumetric": True,
-            "rage_lod_scale": "0.01",
+            "rage_lod_scale": "0.035",
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
@@ -350,7 +352,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
         },
         "rdna_potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Citizen + Cull + F4 Carros",
+            "subtitle": "Citizen v3 + Chão Liso + F4 Pro",
             "amd_vram_safe": True,
             "framegen": "off",
             "console": "series-s",
@@ -358,7 +360,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "ambient": "0.6",
             "rage_low_shadows": "off",
             "rage_low_volumetric": True,
-            "rage_lod_scale": "0.01",
+            "rage_lod_scale": "0.035",
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
@@ -579,7 +581,7 @@ class LauncherConfig:
             if cfg.hdd_mode not in ("auto", "on", "off"):
                 cfg.hdd_mode = "auto"
                 repaired = True
-            if cfg.rage_cpu_cull not in ("off", "1", "2"):
+            if cfg.rage_cpu_cull not in ("off", "1", "2", "3"):
                 cfg.rage_cpu_cull = "off"
                 repaired = True
             if repaired:
@@ -1245,7 +1247,7 @@ def build_victory_env(
         citizen_dir = resolve_citizen_dir(cfg)
         if citizen_dir is not None:
             env["VICTORY_CITIZEN_DIR"] = str(citizen_dir)
-    if cfg.rage_cpu_cull in ("1", "2"):
+    if cfg.rage_cpu_cull in ("1", "2", "3"):
         env["VICTORY_RAGE_CPU_CULL"] = cfg.rage_cpu_cull
     if cfg.soft_views:
         env["VICTORY_SOFT_VIEWS"] = "copies"
@@ -1326,7 +1328,7 @@ def build_victory_env(
                 "VICTORY_LOW_MEM": "potato",
                 "VICTORY_NO_SHADOWS": "1",
                 "VICTORY_POTATO_EXTREME": "1",
-                "VICTORY_LOD_SCALE": "0.01",
+                "VICTORY_LOD_SCALE": "0.035",
                 "VICTORY_SMALL_CULL": "48.0",
                 "VICTORY_VEHICLE_LOD_BIAS": "8.0",
                 "VICTORY_TEXTURE_MAX": "16",
@@ -1390,8 +1392,9 @@ def build_victory_env(
                 "VICTORY_SEND_SPARE_MB": p_send_spare,
                 "VICTORY_BUFFER_POOL": "1",
                 "VICTORY_BUFFER_POOL_MB": p_buf_pool,
-                "VICTORY_PIPELINE_WORKERS": "2",
-                "VICTORY_DSTORAGE_WORKERS": "4",
+                "VICTORY_PIPELINE_WORKERS": "1",
+                "VICTORY_TRANSLATE_JOBS": "1",
+                "VICTORY_DSTORAGE_WORKERS": "2",
                 "VICTORY_DSTORAGE_BUFFER_BUDGET": "32",
                 "VICTORY_DSTORAGE_RAM_CACHE_MB": "32",
                 "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "64",
@@ -1399,9 +1402,9 @@ def build_victory_env(
                 "VICTORY_THREADS_BY_CORES": "1",
                 "VICTORY_SUBMIT_CORE_ALONE": "0",
                 "VICTORY_SUBMIT_SPLIT": "0",
-                "VICTORY_THIN_THREADS": "4",
-                "VICTORY_WIDE_THREADS": "4",
-                "VICTORY_LAND_THREADS": "3",
+                "VICTORY_THIN_THREADS": "3",
+                "VICTORY_WIDE_THREADS": "2",
+                "VICTORY_LAND_THREADS": "2",
                 "VICTORY_HELPER_PRIORITY": "1",
                 # Onda 18 verified CPU/UMA wins (exp55a/exp55b: 16.78 FPS Open World / 17.37 FPS Prison):
                 "VICTORY_STARTUP_PRIORITIES": "1",
@@ -1422,6 +1425,16 @@ def build_victory_env(
                 "VICTORY_LIBRARY_SAVE_S": "300",
                 "VICTORY_LIBRARY_SAVE_QUIET": "5000",
                 "VICTORY_KEEP_SHOWN": "1",
+                # Onda 20 verified 6-core / zero-shader-stutter / flat-terrain wins (exp61a/exp61b:
+                # 19.63 FPS 30s Open World [22.3 NATIVE], 19.67 FPS 30s Prison [22.0 NATIVE],
+                # +40% render distance 83.25m, 0 yellow shader banner, flat 1x1 terrain/opaque):
+                "VICTORY_RAGE_SUBRENDER_THREADS": "2",
+                "VICTORY_SAMPLE_MASK": "0",
+                "VICTORY_PIPELINE_BOOST": "0",
+                "VICTORY_GAMEPLAY_ZERO_WAIT": "1",
+                "VICTORY_SCREEN_WAIT_ONCE": "1",
+                "VICTORY_LAND_OFFLOAD": "1",
+                "VICTORY_SYNC_PAGES": "32",
                 "VICTORY_WINDOW_MAX": "1280x720",
             }
         )

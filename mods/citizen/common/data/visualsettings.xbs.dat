@@ -1,15 +1,51 @@
-# VIctory Citizen FPS Pack v1 — GTA VI (Xbox Series 1.0.2.1)
+# VIctory Citizen FPS Pack v3 — GTA VI (Xbox Series 1.0.2.1)
 # Loaded via FiveM-style loose-file VFS override (VICTORY_CITIZEN_DIR) without touching any .rpf archive.
 # Format strictly matches RAGE 9 CVisualSettings::ParseLine (0x00fea590): "<key> <float>" separated by space.
-# Every key below was verified directly against GTA VI 1.0.2.1 CVisualSettings at runtime.
+# Every single key below is verified against GTA VI 1.0.2.1 stock CVisualSettings (2,566 keys).
+# NOTE: `imposter.trees.*` is deliberately omitted (Exp 30b visual regression guard).
 
-# --- Bloom & Airy Glow (disable heavy multi-mip bloom) ---
+# --- Flat Ground / Zero Procedural Terrain Vegetation & Grass Noise ---
+terrain.approximate_vegetation.distance_min 0.0
+terrain.approximate_vegetation.distance_max 0.0
+terrain.approximate_vegetation.grass.distance_min 0.0
+terrain.approximate_vegetation.grass.distance_max 0.0
+terrain.approximate_vegetation.grass.opacity 0.0
+terrain.approximate_vegetation.grass.height 0.0
+terrain.approximate_vegetation.grass.tangent_normal_scale 0.0
+terrain.approximate_vegetation.normal_blend 0.0
+terrain.approximate_vegetation.normal_bumpiness 0.0
+terrain.approximate_vegetation.height_scale_min 0.0
+terrain.approximate_vegetation.height_scale_max 0.0
+terrain.approximate_vegetation.noise_min 0.0
+terrain.approximate_vegetation.noise_max 0.0
+terrain.approximate_vegetation.noise_offset 0.0
+terrain.approximate_vegetation.roughness_scale 0.0
+terrain.approximate_vegetation.translucency_scale 0.0
+terrain.approximate_geometry.distance_min 0.0
+terrain.approximate_geometry.distance_max 0.0
+terrain.approximate_geometry.detail_override 0.0
+terrain.vegetation_normal_view_bias.intensity 0.0
+grass.WindNormalUpBlendWithUm 0.0
+grass.WindNormalUpBlendMult 0.0
+misc.AlphaFadeEnabledGrass 0.0
+misc.AlphaFadeEnabledGrassBatch 0.0
+misc.AlphaFadeEnabledTree 0.0
+
+# --- Split-LOD Fade Tightening (eliminates dual-LOD crossfade double-draws) ---
+lod.fadedist.hd 5.0
+lod.fadedist.lod 5.0
+lod.fadedist.orphanhd 5.0
+lod.fadedist.slod1 5.0
+lod.fadedist.slod2 5.0
+lod.fadedist.slod3 5.0
+lod.fadedist.slod4 5.0
+lod.container.caploddist 750.0
+
+# --- Bloom & Motion Blur ---
 bloom.airy.enable 0.0
 bloom.blurblendmult.large 0.0
 bloom.blurblendmult.med 0.0
 bloom.blurblendmult.small 0.0
-
-# --- Motion Blur (kill velocity & camera rotation blur) ---
 motionblur.MBLowSpeedScale 0.0
 motionblur.MBHighSpeedScale 0.0
 motionblur.MBLowCameraRotSpeedScale 0.0
@@ -19,12 +55,12 @@ motionblur.fpv.MBHighSpeedScale 0.0
 motionblur.fpv.MBLowCameraRotSpeedScale 0.0
 motionblur.fpv.MBHighCameraRotSpeedScale 0.0
 
-# --- Global Illumination Probes & Light Clustering (heavy CPU/GPU cut) ---
-gi.probes.irradiance_cache.max_gather_probes 16
-gi.probes.irradiance_cache.max_shade_probes 16
-gi.probes.primary.max_gather_probes 16
-gi.probes.primary.max_shade_probes 16
-gi.probes.spatial_filter_iterations 1
+# --- Global Illumination, Bent Cones, Specular SSR & Probes ---
+gi.probes.irradiance_cache.max_gather_probes 8
+gi.probes.irradiance_cache.max_shade_probes 8
+gi.probes.primary.max_gather_probes 8
+gi.probes.primary.max_shade_probes 8
+gi.probes.spatial_filter_iterations 0
 gi.probes.allow_weapon_lights 0.0
 gi.probes.allow_vehicle_lights 0.0
 gi.lights.cluster_coverage 16
@@ -33,15 +69,52 @@ gi.lights.vehicle_light_distance_max 0
 gi.reflective_caustics.sun_intensity 0.0
 gi.reflective_caustics.ambient_intensity 0.0
 gi.reflective_caustics.distance 0.0
+gi.bent_cones.contribution 0.0
+gi.bent_cones.contribution_translucency 0.0
+gi.specular.ssr.coverage 0.0
+gi.specular.bent_cone_occlusion 0.0
+gi.specular.temporal_resolve1 0
+gi.specular.temporal_resolve2_water 0
+gi.height_map_occlusion_distance_max 0.0
 
-# --- SSDO Reflection Occlusion & Puddles / Heat Haze ---
+# --- Zero Decals, Ped Fur, Alpha Transmission, Puddles & Heat Haze ---
+vfx.pdecal.drawPoolSize 64
+vfx.decal.culledInstTexLoadDist 0.0
+vfx.decal.culledInstTexLoadDistAnticipatedCamera 0.0
+pedfur.minLayers 0.0
+pedfur.maxLayers 0.0
+pedfur.lodDist 0.0
+pedfur.length 0.0
+alpha.transmission.cullViewportSize.quality.high 1.0
+alpha.transmission.cullViewportSize.quality.low 1.0
+alpha.transmission.cullViewportSize.ped.quality.high 1.0
+alpha.transmission.cullViewportSize.ped.quality.low 1.0
 ssdo.reflection_occlusion_strength 0.0
+puddlemap.bounding.radius 0.0
 puddles.reflectivity 0.0
 puddles.strength 0.0
 puddles.ripples.ripplestrength 0.0
 heathaze.underwater.intensity.max 0.0
 
-# --- Height Reflections & Water Tessellation ---
+# --- Zero Planar Water Reflections, Shoreline Foam & Water Tessellation ---
+waterreflection.renderinterior 0
+waterreflection.planar.dummy_object 0
+waterreflection.planar.lolod_building 0
+waterreflection.planar.light 0
+waterreflection.planar.hilod_building 0
+waterreflection.planar.animated_building 0
+waterreflection.planar.instancelist 0
+waterreflection.planar.object 0
+waterreflection.planar.other 0
+waterreflection.planar.ped 0
+waterreflection.planar.tree 0
+waterreflection.planar.vehicle 0
+water.shorelinefoam.multiplier 0.0
+water.combinedreflections.confidence.ssr 0.0
+water.combinedreflections.confidence.reflmap 0.0
+water.combinedreflections.confidence.heightmap 0.0
+water.combinedreflections.confidence.planar 0.0
+water.secondrefractionpass.strength 0.0
 heightReflect.width 16.0
 heightReflect.height 16.0
 tessellation.water.screenspaceerror 1.0
@@ -49,14 +122,33 @@ tessellation.water.near 4.0
 tessellation.water.far 6.0
 tessellation.deepsurface.screenspaceerror 4.0
 
-# --- Rain Particles & Weather Heightmap ---
-rain.NumberParticles 128
+# --- Shadows, Screen-Space Shadows, Fog, TAA & Weather ---
+screenshadowfar.numsamplesmin 0
+screenshadowfar.numsamplesmax 0
+worldheightshadow.numsamplesmin 0
+worldheightshadow.numsamplesmax 0
+cascadeshadows.maxCascades 1.0
+cascadeshadow.entitytracker.maxradius 8.0
+cascadeshadow.entitytracker.sniperscope.maxdistance 60.0
+temporalaa.enableFilter.screenSpaceShadows 0.0
+temporalaa.forceResponsiveVegetation 0.0
+rain.NumberParticles 0
 rain.UseLitShader 0.0
 heightMap.lodDowngradeDistance 1.0
 heightMap.vehicleRemovalDistanceHighSettings 4.0
 heightMap.vehicleRemovalDistanceLowSettings 2.0
 
-# --- Vehicle Headlight Shadows, Distant Lights & LOD Lights ---
+# --- Ped/Vehicle LODs, Dirt/Sweat, Headlight Shadows & Distant Lights ---
+ped.lod.distance.high 3.0
+ped.lod.distance.medium 6.0
+ped.lod.distance.low 25.0
+car.lod.distance.high 15.0
+car.lod.distance.low 40.0
+ped.dirtTextureCount 0
+ped.windUmToggle 0.0
+ped.ambientvolume.maxstrength 0.0
+vehicle.fastWheelShadowDist 0.0
+vehicle.dirt.maxBuildupMultiplier 0.0
 car.headlights.global.HeadlightShadowFadeDist 0.0
 car.headlights.fullbeam.CoronaIntensityMult 0.0
 car.headlights.fullbeam.CoronaSizeMult 0.0
@@ -69,7 +161,3 @@ lodlight.large.range 320.0
 lodlight.distant.small.range 200.0
 lodlight.distant.medium.range 400.0
 lodlight.distant.large.range 800.0
-
-# --- Cascade Shadow Entity Tracker ---
-cascadeshadow.entitytracker.maxradius 8.0
-cascadeshadow.entitytracker.sniperscope.maxdistance 60.0

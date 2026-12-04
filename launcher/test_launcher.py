@@ -485,7 +485,7 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_LOW_MEM", "potato"),
             ("VICTORY_NO_SHADOWS", "1"),
             ("VICTORY_POTATO_EXTREME", "1"),
-            ("VICTORY_LOD_SCALE", "0.01"),
+            ("VICTORY_LOD_SCALE", "0.035"),
             ("VICTORY_SMALL_CULL", "48.0"),
             ("VICTORY_VEHICLE_LOD_BIAS", "8.0"),
             ("VICTORY_TEXTURE_MAX", "16"),
@@ -530,10 +530,11 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_THREADS_BY_CORES", "1"),
             ("VICTORY_SUBMIT_CORE_ALONE", "0"),
             ("VICTORY_SUBMIT_SPLIT", "0"),
-            ("VICTORY_LAND_THREADS", "3"),
+            ("VICTORY_LAND_THREADS", "2"),
             ("VICTORY_TEXTURE_ROOM_PERCENT", "70"),
-            ("VICTORY_PIPELINE_WORKERS", "2"),
-            ("VICTORY_DSTORAGE_WORKERS", "4"),
+            ("VICTORY_PIPELINE_WORKERS", "1"),
+            ("VICTORY_TRANSLATE_JOBS", "1"),
+            ("VICTORY_DSTORAGE_WORKERS", "2"),
             ("VICTORY_DSTORAGE_RAM_CACHE_MB", "32"),
             ("VICTORY_DSTORAGE_SLAB_BUDGET_MB", "64"),
             ("VICTORY_DSP_CONVOLVE", "0"),
@@ -541,6 +542,13 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_LIBRARY_SAVE_S", "300"),
             ("VICTORY_LIBRARY_SAVE_QUIET", "5000"),
             ("VICTORY_KEEP_SHOWN", "1"),
+            ("VICTORY_RAGE_SUBRENDER_THREADS", "2"),
+            ("VICTORY_SAMPLE_MASK", "0"),
+            ("VICTORY_PIPELINE_BOOST", "0"),
+            ("VICTORY_GAMEPLAY_ZERO_WAIT", "1"),
+            ("VICTORY_SCREEN_WAIT_ONCE", "1"),
+            ("VICTORY_LAND_OFFLOAD", "1"),
+            ("VICTORY_SYNC_PAGES", "32"),
             ("VICTORY_WINDOW_MAX", "1280x720"),
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
@@ -550,7 +558,7 @@ class EngineDeckTests(unittest.TestCase):
             f"Unexpected VICTORY_XMEM_PAGE_FILES={nv_env.get('VICTORY_XMEM_PAGE_FILES')!r}",
         )
         self.assertNotIn("VICTORY_LOW_SHADOWS", nv_env)
-        self.assertIn("skip-optijuegos-nuclear.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
+        self.assertIn("skip-optijuegos-v3.txt", nv_env.get("VICTORY_LEAVE_OUT", ""))
         self.assertTrue(DEFAULT_POTATO_SETTINGS_SRC.name == "settings-optijuegos-ultra.xml")
         if DEFAULT_POTATO_EXE.exists():
             self.assertEqual(nv.active_exe(), str(DEFAULT_POTATO_EXE))
@@ -603,9 +611,9 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(rdna_env["VICTORY_SUBMIT_SPLIT"], "0")
         self.assertEqual(rdna_env["VICTORY_SUBMIT_CORE_ALONE"], "0")
         self.assertEqual(rdna_env["VICTORY_PROCESS_MEMORY"], "0")
-        self.assertEqual(rdna_env["VICTORY_THIN_THREADS"], "4")
-        self.assertEqual(rdna_env["VICTORY_WIDE_THREADS"], "4")
-        self.assertEqual(rdna_env["VICTORY_LAND_THREADS"], "3")
+        self.assertEqual(rdna_env["VICTORY_THIN_THREADS"], "3")
+        self.assertEqual(rdna_env["VICTORY_WIDE_THREADS"], "2")
+        self.assertEqual(rdna_env["VICTORY_LAND_THREADS"], "2")
         self.assertEqual(rdna_env["VICTORY_TEXSPK_PASS_MS"], "2")
         self.assertEqual(rdna_env["VICTORY_TEXTURE_STAGE_MS"], "2")
         self.assertEqual(rdna_env["VICTORY_LIST_POOL_IDLE_S"], "30")
@@ -686,12 +694,12 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(env_potato.get("VICTORY_RAGE_SPIN_CAP"), "64")
         self.assertEqual(env_potato.get("VICTORY_UNIFIED_BACK"), "wc,coherent,unknown")
 
-        # User can cleanly toggle Citizen FPS Pack OFF and CPU Cull to 1 even inside Potato
+        # User can cleanly toggle Citizen FPS Pack OFF and CPU Cull to 1 or 3 (Zero Spawn) even inside Potato
         cfg.citizen_fps_pack = False
-        cfg.rage_cpu_cull = "1"
+        cfg.rage_cpu_cull = "3"
         env_custom = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=8.0)
         self.assertNotIn("VICTORY_CITIZEN_DIR", env_custom)
-        self.assertEqual(env_custom.get("VICTORY_RAGE_CPU_CULL"), "1")
+        self.assertEqual(env_custom.get("VICTORY_RAGE_CPU_CULL"), "3")
 
         # Switching back to nitido/qualidade cleanly disables both overrides
         cfg.apply_preset("qualidade")
