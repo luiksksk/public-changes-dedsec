@@ -165,6 +165,7 @@ DEFAULT_CITIZEN_DIR = _first_existing(
     LAB_DIR / "mods" / "citizen",
     fallback=APP_ROOT / "mods" / "citizen",
 )
+DEFAULT_MIRROR_URL = "https://pub-3e8b947dfd114740b19baa93ab199388.r2.dev"
 CONFIG_PATH = Path(__file__).resolve().parent / "launcher-v2-config.json"
 
 RX580_DEFAULT_PATCH = "0x28d0d60=31c0c3:ffc9f7c1f7ffffff0f94c0c3"
@@ -489,7 +490,7 @@ class LauncherConfig:
     github_repo: str = "luiksksk/public-changes-dedsec"
     github_branch: str = "main"
     github_token: str = ""
-    mirror_url: str = ""
+    mirror_url: str = DEFAULT_MIRROR_URL
 
     def is_potato_preset(self) -> bool:
         return self.preset in POTATO_PRESETS

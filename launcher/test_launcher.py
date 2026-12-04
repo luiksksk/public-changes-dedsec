@@ -725,7 +725,11 @@ class EngineDeckTests(unittest.TestCase):
         import json
         import threading
         import zipfile
+        from core import DEFAULT_MIRROR_URL
         from deps import install_dependency, resolve_mirror_url
+
+        self.assertEqual(LauncherConfig().mirror_url, DEFAULT_MIRROR_URL)
+        self.assertTrue(DEFAULT_MIRROR_URL.startswith("https://"))
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
