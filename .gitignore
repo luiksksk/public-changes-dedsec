@@ -89,6 +89,7 @@
 !/mods/citizen/
 /mods/citizen/*
 !/mods/citizen/README.md
+!/mods/citizen/build_pack_v2.py
 !/mods/citizen/common/
 /mods/citizen/common/*
 !/mods/citizen/common/data/
