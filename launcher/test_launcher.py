@@ -669,13 +669,17 @@ class EngineDeckTests(unittest.TestCase):
         self.assertNotIn("VICTORY_CITIZEN_DIR", env_default)
         self.assertNotIn("VICTORY_RAGE_CPU_CULL", env_default)
 
-        # POTATO MAXIMO enables Citizen FPS Pack + RAGE CPU Cull = 2 automatically
+        # POTATO MAXIMO enables Citizen FPS Pack + RAGE CPU Cull = 2 + Onda 18 CPU/UMA wins automatically
         cfg.apply_preset("potato")
         self.assertTrue(cfg.citizen_fps_pack)
         self.assertEqual(cfg.rage_cpu_cull, "2")
         env_potato = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=8.0)
         self.assertTrue(env_potato.get("VICTORY_CITIZEN_DIR", "").endswith(str(Path("mods") / "citizen")))
         self.assertEqual(env_potato.get("VICTORY_RAGE_CPU_CULL"), "2")
+        self.assertEqual(env_potato.get("VICTORY_STARTUP_PRIORITIES"), "1")
+        self.assertEqual(env_potato.get("VICTORY_TITLE_AFFINITY"), "free")
+        self.assertEqual(env_potato.get("VICTORY_RAGE_SPIN_CAP"), "64")
+        self.assertEqual(env_potato.get("VICTORY_UNIFIED_BACK"), "wc,coherent,unknown")
 
         # User can cleanly toggle Citizen FPS Pack OFF and CPU Cull to 1 even inside Potato
         cfg.citizen_fps_pack = False

@@ -1401,6 +1401,12 @@ def build_victory_env(
                 "VICTORY_WIDE_THREADS": "4",
                 "VICTORY_LAND_THREADS": "3",
                 "VICTORY_HELPER_PRIORITY": "1",
+                # Onda 18 verified CPU/UMA wins (exp52a/exp53f/exp54e: 13.98 -> 16.88 FPS 60s before PGO,
+                # median 73.2 -> 58.3 ms, preparing 41.4 -> 34.6 ms, draws 1797 -> 1630-1668):
+                "VICTORY_STARTUP_PRIORITIES": "1",
+                "VICTORY_TITLE_AFFINITY": "free",
+                "VICTORY_RAGE_SPIN_CAP": "64",
+                "VICTORY_UNIFIED_BACK": "wc,coherent,unknown",
                 "VICTORY_OFF_LINE": "1",
                 "VICTORY_THIN_COALESCE": "1",
                 "VICTORY_ROOT_SAME": "1",
