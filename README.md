@@ -139,6 +139,8 @@ Aponte o lançador para a pasta que contém `game_scarlett_master.exe`. O caminh
 
 Também é possível abrir `Iniciar-VIctory.cmd` com dois cliques e informar a pasta. Cada variante mantém seus próprios saves e configurações em `%LOCALAPPDATA%\VIctory-RTX3060-Publico\dados` e seus arquivos de cache em `cache`.
 
+Se houver erro, o `.cmd` pausa para que a mensagem possa ser lida, mesmo quando você passa parâmetros. Em automação, acrescente `-NoPause` para seguir sem aguardar uma tecla.
+
 Para começar com uma cópia de um perfil do VIctory, informe a pasta que contém a subpasta do título `7952987A`. Na primeira execução, o lançador copia `saves` e `storage\settings` para o perfil da variante. Nas seguintes, use apenas `-PastaJogo`.
 
 ```powershell
