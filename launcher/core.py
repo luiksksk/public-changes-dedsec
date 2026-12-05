@@ -217,9 +217,9 @@ RX580_DEFAULT_SKIP_GROUPS: Tuple[str, ...] = ("bvhskin", "sptrace", "sprays", "s
 ENGINE_META: Dict[str, Dict[str, object]] = {
     "nvidia": {
         "name": "NVIDIA RTX",
-        "short": "v21 PGO · DLSS 4 K",
-        "header": "NVIDIA RTX — v21 PGO TURBO",
-        "tech": "WAVE32 DXIL · 11 PATCHES HYDRA · MODO HD TURBO",
+        "short": "v22 Onda 21 · DLSS 4 K",
+        "header": "NVIDIA RTX — v22 ONDA 21 TURBO",
+        "tech": "WAVE32 DXIL · AVX2 SIMD · PRIORITY CAP · F4 MOD PRO",
         "accent": (16, 217, 142),
         "accent2": (56, 189, 248),
         "hex": "#10D98E",
@@ -258,11 +258,14 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "console": "series-s",
             "fps_max": "60",
             "rage_low_shadows": "2",
+            "rage_no_shadows": False,
             "rage_low_volumetric": True,
             "rage_lod_scale": "0.25",
             "rage_small_cull": "2.0",
             "rage_vehicle_lod": "2.0",
             "rage_foliage_turbo": True,
+            "rage_flat_textures": "auto",
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
@@ -275,11 +278,14 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "console": "series-s",
             "fps_max": "60",
             "rage_low_shadows": "2",
+            "rage_no_shadows": False,
             "rage_low_volumetric": True,
             "rage_lod_scale": "0.25",
             "rage_small_cull": "4.5",
             "rage_vehicle_lod": "2.0",
             "rage_foliage_turbo": True,
+            "rage_flat_textures": "auto",
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
@@ -292,17 +298,20 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "console": "series-s",
             "fps_max": "60",
             "rage_low_shadows": "off",
+            "rage_no_shadows": False,
             "rage_low_volumetric": False,
             "rage_lod_scale": "off",
             "rage_small_cull": "off",
             "rage_vehicle_lod": "off",
             "rage_foliage_turbo": False,
+            "rage_flat_textures": "auto",
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
         "potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Citizen v3 + Chão Liso + F4 Pro",
+            "subtitle": "Sem Sombras · Chão 1x1 · F4 Pro",
             "dlss_mode": "ultraperformance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -310,11 +319,14 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "fps_max": "60",
             "ambient": "0.6",
             "rage_low_shadows": "off",
+            "rage_no_shadows": True,
             "rage_low_volumetric": True,
             "rage_lod_scale": "0.035",
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
+            "rage_flat_textures": "auto",
+            "rage_subrender_threads": "2",
             "citizen_fps_pack": True,
             "rage_cpu_cull": "2",
         },
@@ -327,6 +339,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "rage_no_shadows": False,
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
@@ -337,6 +351,8 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "rage_no_shadows": False,
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
@@ -347,23 +363,28 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "fsr",
             "console": "series-s",
             "fps_max": "60",
+            "rage_no_shadows": False,
+            "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
         "rdna_potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Citizen v3 + Chão Liso + F4 Pro",
+            "subtitle": "Sem Sombras · Chão 1x1 · F4 Pro",
             "amd_vram_safe": True,
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
             "ambient": "0.6",
             "rage_low_shadows": "off",
+            "rage_no_shadows": True,
             "rage_low_volumetric": True,
             "rage_lod_scale": "0.035",
             "rage_small_cull": "48.0",
             "rage_vehicle_lod": "8.0",
             "rage_foliage_turbo": True,
+            "rage_flat_textures": "auto",
+            "rage_subrender_threads": "2",
             "citizen_fps_pack": True,
             "rage_cpu_cull": "2",
         },
@@ -452,16 +473,24 @@ class LauncherConfig:
     early_depth: bool = True
     leave_out_mode: str = "perf"  # "perf" (@skip file) | "basic" (heat/defrag) | "off"
     rage_low_shadows: str = "2"  # "2" (1024px) | "1" (1280px) | "off"
+    rage_no_shadows: bool = False  # VICTORY_NO_SHADOWS=1 (desliga sombras do sol/mundo p/ +FPS)
     rage_low_volumetric: bool = True  # VICTORY_LOW_VOLUMETRIC=1 (128px / 7 mips)
-    rage_lod_scale: str = "0.25"  # "0.25" | "0.35" | "0.5" | "off"
-    rage_small_cull: str = "2.0"  # "2.0" (safe for mission props!) | "4.5" (max FPS) | "off"
-    rage_vehicle_lod: str = "2.0"  # "2.0" | "1.0" | "off"
+    rage_lod_scale: str = "0.25"  # "0.01" | "0.035" | "0.06" | "0.15" | "0.25" | "0.35" | "0.5" | "off"
+    rage_small_cull: str = "2.0"  # "1.0" | "2.0" | "4.5" | "16.0" | "48.0" | "96.0" | "off"
+    rage_vehicle_lod: str = "2.0"  # "8.0" | "4.0" | "2.0" | "1.0" | "off"
     rage_foliage_turbo: bool = True  # Hydra stage15: volumetric_quality=0, tree_quality=0, tree_tess=0, grass_shadows=0, shadow_extras=0, tess_low=1
+    rage_flat_textures: str = "auto"  # "auto" | "on" (1x1 chão/paredes lisos) | "off"
+    rage_subrender_threads: str = "auto"  # "auto" | "2" (6-core sweet spot) | "4"
+    shadow_lift: str = "0"  # "0" | "0.03" | "0.06" | "0.09" | "0.15" | "0.21" | "0.3"
+    f4_modmenu_open: str = "off"  # "off" | "3d" (abre ao entrar no 3D) | "1" (abre no boot)
     citizen_fps_pack: bool = False  # FiveM-style loose-file VFS mods/citizen override (VICTORY_CITIZEN_DIR)
-    rage_cpu_cull: str = "off"  # "off" | "1" (Viewports OFF) | "2" (Viewports OFF + Async Pop 1/1/2)
-    # Engine submission, HDD Turbo & CPU tuning options (v21 + stack9 + community PRs)
+    rage_cpu_cull: str = "off"  # "off" | "1" (Viewports OFF) | "2" (Low Pop 1/1/2) | "3" (Zero Spawn 0/0/0)
+    # Engine submission, HDD Turbo & CPU tuning options (v21 + Onda 21 CPU ports)
     hdd_mode: str = "auto"  # "auto" (Win32 seek-penalty detect) | "on" (force Modo HD Turbo) | "off" (force SSD)
     fast_cores: bool = True
+    title_priority_max: str = "0"  # "0" (Normal — Onda 21 anti-starvation) | "1" (AboveNormal) | "off"
+    heap_hooks: str = "auto"  # "auto" | "on" (VICTORY_HEAP_HOOKS=1) | "off"
+    submit_split: str = "auto"  # "auto" | "on" (split + core isolado) | "off"
     placed_order: bool = True
     send_turbo_pack: bool = True  # LAND_ASIDE + PRELUDE_AHEAD + LIST_CLOSED_POOL + COPY_BESIDE + FAULT_UNLOCKED + v20 SWEEP/BURY/QUEUE
     relay_stage: str = "2"  # "2" | "1" | "0"
@@ -583,6 +612,24 @@ class LauncherConfig:
                 repaired = True
             if cfg.rage_cpu_cull not in ("off", "1", "2", "3"):
                 cfg.rage_cpu_cull = "off"
+                repaired = True
+            if cfg.rage_flat_textures not in ("auto", "on", "off"):
+                cfg.rage_flat_textures = "auto"
+                repaired = True
+            if cfg.rage_subrender_threads not in ("auto", "2", "4"):
+                cfg.rage_subrender_threads = "auto"
+                repaired = True
+            if cfg.f4_modmenu_open not in ("off", "3d", "1"):
+                cfg.f4_modmenu_open = "off"
+                repaired = True
+            if cfg.title_priority_max not in ("0", "1", "off"):
+                cfg.title_priority_max = "0"
+                repaired = True
+            if cfg.heap_hooks not in ("auto", "on", "off"):
+                cfg.heap_hooks = "auto"
+                repaired = True
+            if cfg.submit_split not in ("auto", "on", "off"):
+                cfg.submit_split = "auto"
                 repaired = True
             if repaired:
                 try:
@@ -1225,8 +1272,10 @@ def build_victory_env(
             }
         )
     env["VICTORY_RO_BAR"] = "1" if cfg.ro_bar_rebar else "0"
-    # VIctory-Hydra stage15: 11 verified byte-checked in-memory RAGE 9 engine quality controls (v21)
-    if cfg.rage_low_shadows in ("1", "2"):
+    # VIctory-Hydra stage15 + Onda 21 verified in-memory RAGE 9 & CPU controls
+    if cfg.rage_no_shadows:
+        env["VICTORY_NO_SHADOWS"] = "1"
+    elif cfg.rage_low_shadows in ("1", "2"):
         env["VICTORY_LOW_SHADOWS"] = cfg.rage_low_shadows
     if cfg.rage_low_volumetric:
         env["VICTORY_LOW_VOLUMETRIC"] = "1"
@@ -1243,6 +1292,28 @@ def build_victory_env(
         env["VICTORY_GRASS_SHADOWS"] = "0"
         env["VICTORY_SHADOW_EXTRAS"] = "0"
         env["VICTORY_TESS_LOW"] = "1"
+    if cfg.rage_flat_textures == "on":
+        env["VICTORY_FLAT_WORLD_TEXTURES"] = "1"
+    elif cfg.rage_flat_textures == "off":
+        env["VICTORY_FLAT_WORLD_TEXTURES"] = "0"
+    if cfg.rage_subrender_threads in ("2", "4"):
+        env["VICTORY_RAGE_SUBRENDER_THREADS"] = cfg.rage_subrender_threads
+    if cfg.shadow_lift not in ("", "0", "off"):
+        env["VICTORY_SHADOW_LIFT"] = cfg.shadow_lift
+    if cfg.f4_modmenu_open in ("3d", "1"):
+        env["VICTORY_MODMENU_OPEN"] = cfg.f4_modmenu_open
+    if cfg.title_priority_max in ("0", "1"):
+        env["VICTORY_TITLE_PRIORITY_MAX"] = cfg.title_priority_max
+    if cfg.heap_hooks == "on":
+        env["VICTORY_HEAP_HOOKS"] = "1"
+    elif cfg.heap_hooks == "off":
+        env["VICTORY_HEAP_HOOKS"] = "0"
+    if cfg.submit_split == "on":
+        env["VICTORY_SUBMIT_SPLIT"] = "1"
+        env["VICTORY_SUBMIT_CORE_ALONE"] = "1" if high_end_cpu else "0"
+    elif cfg.submit_split == "off":
+        env["VICTORY_SUBMIT_SPLIT"] = "0"
+        env["VICTORY_SUBMIT_CORE_ALONE"] = "0"
     if cfg.citizen_fps_pack:
         citizen_dir = resolve_citizen_dir(cfg)
         if citizen_dir is not None:
@@ -1326,15 +1397,15 @@ def build_victory_env(
         env.update(
             {
                 "VICTORY_LOW_MEM": "potato",
-                "VICTORY_NO_SHADOWS": "1",
+                "VICTORY_NO_SHADOWS": "1" if cfg.rage_no_shadows else "0",
                 "VICTORY_POTATO_EXTREME": "1",
-                "VICTORY_LOD_SCALE": "0.035",
-                "VICTORY_SMALL_CULL": "48.0",
-                "VICTORY_VEHICLE_LOD_BIAS": "8.0",
+                "VICTORY_LOD_SCALE": cfg.rage_lod_scale if cfg.rage_lod_scale != "off" else "0.035",
+                "VICTORY_SMALL_CULL": cfg.rage_small_cull if cfg.rage_small_cull != "off" else "48.0",
+                "VICTORY_VEHICLE_LOD_BIAS": cfg.rage_vehicle_lod if cfg.rage_vehicle_lod != "off" else "8.0",
                 "VICTORY_TEXTURE_MAX": "16",
                 "VICTORY_TEXTURE_MIN_LOD": "cap",
                 "VICTORY_MAX_ANISO": "1",
-                "VICTORY_AMBIENT": "0.6",
+                "VICTORY_AMBIENT": cfg.ambient if cfg.ambient != "off" else "0.6",
                 "VICTORY_PROCESS_MEMORY": "0",
                 "VICTORY_XMEM_PAGE_FILES": xmem_page_val,
                 "VICTORY_CARD_CPU_LAZY": "1",
@@ -1368,7 +1439,7 @@ def build_victory_env(
                 "VICTORY_UPLOAD_AHEAD": "1",
                 "VICTORY_PRELUDE_AHEAD": "1",
                 "VICTORY_PRELUDE_UPLOADS": "0",
-                "VICTORY_UPLOAD_POOL_MB": "16",
+                "VICTORY_UPLOAD_POOL_MB": "48",
                 "VICTORY_LOWSPEC_SNAPSHOT_MB": "16",
                 "VICTORY_EXACT_POOL_MB": "16",
                 "VICTORY_BURY_LAG": "4",
@@ -1400,8 +1471,8 @@ def build_victory_env(
                 "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "64",
                 "VICTORY_DSTORAGE_STAGING_MB": "32",
                 "VICTORY_THREADS_BY_CORES": "1",
-                "VICTORY_SUBMIT_CORE_ALONE": "0",
-                "VICTORY_SUBMIT_SPLIT": "0",
+                "VICTORY_SUBMIT_CORE_ALONE": "1" if (cfg.submit_split == "on" and high_end_cpu) else "0",
+                "VICTORY_SUBMIT_SPLIT": "0" if cfg.submit_split == "off" else "1",
                 "VICTORY_THIN_THREADS": "3",
                 "VICTORY_WIDE_THREADS": "2",
                 "VICTORY_LAND_THREADS": "2",
@@ -1425,16 +1496,23 @@ def build_victory_env(
                 "VICTORY_LIBRARY_SAVE_S": "300",
                 "VICTORY_LIBRARY_SAVE_QUIET": "5000",
                 "VICTORY_KEEP_SHOWN": "1",
-                # Onda 20 verified 6-core / zero-shader-stutter / flat-terrain wins (exp61a/exp61b:
-                # 19.63 FPS 30s Open World [22.3 NATIVE], 19.67 FPS 30s Prison [22.0 NATIVE],
-                # +40% render distance 83.25m, 0 yellow shader banner, flat 1x1 terrain/opaque):
-                "VICTORY_RAGE_SUBRENDER_THREADS": "2",
+                # Onda 20 + Onda 21 dual-scene PGO verified wins (bd5348a1 / 886a235):
+                #   - Open World (exp67e): 19.52 FPS 60s / 19.93 FPS 30s / 21.3 NATIVE, prep 34.6 -> 27.1 ms, >100 ms 3.5% -> 1.6%
+                #   - Prison (exp67d): 22.45 FPS 60s / 23.00 FPS 30s / 24.3 NATIVE, p95 70.2 -> 59.8 ms, >100 ms 2.9% -> 0.8%, 0 errors
+                # Keep VICTORY_ASK_EARLY=2 + VICTORY_ASK_FIRST=0 + VICTORY_ASK_JOIN_COST=0 (bisect exp67a..d proved ASK_FIRST=1
+                # triggers a GPU page fault at 0x20030000000 / 0x887A0006 on Prison!).
+                "VICTORY_RAGE_SUBRENDER_THREADS": cfg.rage_subrender_threads if cfg.rage_subrender_threads in ("2", "4") else "2",
                 "VICTORY_SAMPLE_MASK": "0",
                 "VICTORY_PIPELINE_BOOST": "0",
                 "VICTORY_GAMEPLAY_ZERO_WAIT": "1",
                 "VICTORY_SCREEN_WAIT_ONCE": "1",
+                "VICTORY_SCREEN_EARLY": "0",
+                "VICTORY_SKIP_BINK": "1",
                 "VICTORY_LAND_OFFLOAD": "1",
-                "VICTORY_SYNC_PAGES": "32",
+                "VICTORY_HEAP_HOOKS": "0" if cfg.heap_hooks == "off" else "1",
+                "VICTORY_ASK_EARLY": "2",
+                "VICTORY_ASK_FIRST": "0",
+                "VICTORY_ASK_JOIN_COST": "0",
                 "VICTORY_WINDOW_MAX": "1280x720",
             }
         )

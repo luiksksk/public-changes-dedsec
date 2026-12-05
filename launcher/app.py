@@ -310,16 +310,16 @@ class VictoryEngineDeckApp:
             )
             ey += 76
 
-        # Hardware Auto-Detect card contents (y = 344..492)
-        self.canvas.create_text(26, 360, anchor="w", text="HARDWARE DETECTADO", fill=C_CYAN, font=("Segoe UI", 8, "bold"))
-        self.txt_hw_gpu = self.canvas.create_text(26, 381, anchor="w", text="Detectando GPU...", fill=C_TEXT, font=("Segoe UI", 9, "bold"), width=186)
-        self.txt_hw_cpu = self.canvas.create_text(26, 413, anchor="w", text="Detectando CPU...", fill=C_MUTED, font=("Segoe UI", 8), width=186)
-        self.txt_hw_mesh = self.canvas.create_text(26, 444, anchor="w", text="Mesh Shaders: verificando...", fill=C_GREEN, font=("Consolas", 8, "bold"), width=186)
-        self.txt_hw_disk = self.canvas.create_text(26, 469, anchor="w", text="Disco: verificando...", fill=C_GREEN, font=("Consolas", 8, "bold"), width=186)
+        # Hardware Auto-Detect card contents (y = 342..494)
+        self.canvas.create_text(26, 358, anchor="w", text="HARDWARE DETECTADO", fill=C_CYAN, font=("Segoe UI", 8, "bold"))
+        self.txt_hw_gpu = self.canvas.create_text(26, 379, anchor="w", text="Detectando GPU...", fill=C_TEXT, font=("Segoe UI", 9, "bold"), width=186)
+        self.txt_hw_cpu = self.canvas.create_text(26, 411, anchor="w", text="Detectando CPU...", fill=C_MUTED, font=("Segoe UI", 8), width=186)
+        self.txt_hw_mesh = self.canvas.create_text(26, 442, anchor="w", text="Mesh Shaders: verificando...", fill=C_GREEN, font=("Consolas", 8, "bold"), width=186)
+        self.txt_hw_disk = self.canvas.create_text(26, 468, anchor="w", text="Disco: verificando...", fill=C_GREEN, font=("Consolas", 8, "bold"), width=186)
 
-        # Sidebar bottom utility buttons (y = 508..630)
+        # Sidebar bottom utility buttons (y = 508..624)
         self.btn_side_backup = DeckButton(
-            self.canvas, 14, 508, 101, 34, "BACKUP SAVES", (22, 30, 46), (28, 38, 58), self._on_backup_save, radius=8, font_size=8
+            self.canvas, 14, 508, 101, 34, "BACKUP SAVE", (22, 30, 46), (28, 38, 58), self._on_backup_save, radius=8, font_size=8
         )
         self.btn_side_import = DeckButton(
             self.canvas,
@@ -327,7 +327,7 @@ class VictoryEngineDeckApp:
             508,
             101,
             34,
-            "IMPORTAR SAVES",
+            "IMPORTAR",
             (18, 54, 54),
             (22, 76, 86),
             self._on_import_saves,
@@ -353,94 +353,99 @@ class VictoryEngineDeckApp:
         )
         self.txt_top_ram = self.canvas.create_text(1062, 30, anchor="e", text="RAM -- / -- GiB", fill=C_CYAN, font=("Consolas", 9, "bold"))
 
-        # ==================== ROW 1 LEFT: PROFILE & GAME FOLDER ====================
-        self.canvas.create_text(274, 94, anchor="w", text="PERFIL DE DESEMPENHO E PASTA DO JOGO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
+        # ==================== ROW 1 LEFT: 2x2 PRESETS & GAME FOLDER ====================
+        self.canvas.create_text(272, 89, anchor="w", text="PERFIL DE DESEMPENHO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
         self.preset_buttons: List[DeckButton] = []
         for idx in range(4):
-            bx = 274 + idx * 102
+            col = idx % 2
+            row = idx // 2
+            bx = 272 + col * 207
+            by = 104 + row * 48
             self.preset_buttons.append(
                 DeckButton(
                     self.canvas,
                     bx,
-                    110,
-                    97,
-                    48,
+                    by,
+                    199,
+                    42,
                     f"PRESET {idx + 1}",
                     (22, 30, 46),
                     (22, 30, 46),
                     command=lambda i=idx: self._select_preset_index(i),
                     radius=8,
-                    font_size=8,
+                    font_size=9,
                     subtitle="...",
+                    align_left=True,
                 )
             )
-        self.canvas.create_text(274, 174, anchor="w", text="PASTA DO GTA VI (game_scarlett_master.exe)", fill=C_DIM, font=("Segoe UI", 7, "bold"))
-        self.txt_game_dir = self.canvas.create_text(274, 193, anchor="w", text="", fill=C_TEXT, font=("Consolas", 9, "bold"))
+        self.canvas.create_text(272, 214, anchor="w", text="PASTA DO GTA VI (game_scarlett_master.exe)", fill=C_DIM, font=("Segoe UI", 7, "bold"))
+        self.txt_game_dir = self.canvas.create_text(272, 232, anchor="w", text="", fill=C_TEXT, font=("Consolas", 9, "bold"))
         self.btn_change_dir = DeckButton(
-            self.canvas, 592, 174, 86, 30, "ALTERAR", (26, 36, 54), (36, 48, 72), self._on_pick_game_dir, radius=7, font_size=8
+            self.canvas, 592, 212, 86, 30, "ALTERAR", (26, 36, 54), (36, 48, 72), self._on_pick_game_dir, radius=7, font_size=8
         )
-        self.txt_profile_summary = self.canvas.create_text(274, 224, anchor="w", text="", fill=C_CYAN, font=("Consolas", 8, "bold"))
+        self.txt_profile_summary = self.canvas.create_text(272, 255, anchor="w", text="", fill=C_CYAN, font=("Consolas", 8, "bold"))
 
-        # ==================== ROW 1 RIGHT: 40s MEMORY CLEANER ====================
-        self.canvas.create_text(728, 94, anchor="w", text="LIMPEZA AUTOMÁTICA DE MEMÓRIA", fill=C_CYAN, font=("Segoe UI", 8, "bold"))
-        self.txt_mem_big = self.canvas.create_text(728, 122, anchor="w", text="-- GiB LIVRES", fill=C_TEXT, font=("Segoe UI", 16, "bold"))
-        self.txt_mem_pct = self.canvas.create_text(1042, 124, anchor="e", text="--%", fill=C_MUTED, font=("Consolas", 11, "bold"))
-        self.canvas.create_rectangle(728, 144, 1042, 154, fill="#0A0F18", outline="#283852", width=1)
-        self.bar_ram = self.canvas.create_rectangle(729, 145, 729, 153, fill=C_CYAN, outline="")
-        self.txt_mem_status = self.canvas.create_text(728, 170, anchor="w", text="", fill=C_TEXT, font=("Segoe UI", 8))
-        self.txt_mem_stats = self.canvas.create_text(728, 187, anchor="w", text="Limpezas: 0 · Liberado: +0,0 GiB", fill=C_MUTED, font=("Consolas", 8))
+        # ==================== ROW 1 RIGHT: 40s MEMORY CLEANER & CPU BOOSTS ====================
+        self.canvas.create_text(728, 89, anchor="w", text="LIMPEZA AUTOMÁTICA DE MEMÓRIA", fill=C_CYAN, font=("Segoe UI", 8, "bold"))
+        self.txt_mem_big = self.canvas.create_text(728, 118, anchor="w", text="-- GiB LIVRES", fill=C_TEXT, font=("Segoe UI", 16, "bold"))
+        self.txt_mem_pct = self.canvas.create_text(1042, 120, anchor="e", text="--%", fill=C_MUTED, font=("Consolas", 11, "bold"))
+        self.canvas.create_rectangle(728, 141, 1042, 151, fill="#0A0F18", outline="#283852", width=1)
+        self.bar_ram = self.canvas.create_rectangle(729, 142, 729, 150, fill=C_CYAN, outline="")
+        self.txt_mem_status = self.canvas.create_text(728, 168, anchor="w", text="", fill=C_TEXT, font=("Segoe UI", 8))
+        self.txt_mem_stats = self.canvas.create_text(728, 186, anchor="w", text="Limpezas: 0 · Liberado: +0,0 GiB", fill=C_MUTED, font=("Consolas", 8))
+        self.txt_cpu_boosts = self.canvas.create_text(728, 206, anchor="w", text="", fill=C_GREEN, font=("Consolas", 8, "bold"))
         self.btn_mem_toggle = DeckButton(
-            self.canvas, 728, 202, 148, 30, "AUTO 40s: ATIVO", (16, 86, 78), (22, 118, 102), self._toggle_mem_clean, radius=7, font_size=8
+            self.canvas, 728, 228, 150, 30, "AUTO 40s: ATIVO", (16, 86, 78), (22, 118, 102), self._toggle_mem_clean, radius=7, font_size=8
         )
         self.btn_mem_now = DeckButton(
-            self.canvas, 886, 202, 156, 30, "LIMPAR AGORA", (28, 38, 58), (40, 54, 80), self._on_trim_now, radius=7, font_size=8
+            self.canvas, 888, 228, 154, 30, "LIMPAR AGORA", (28, 38, 58), (40, 54, 80), self._on_trim_now, radius=7, font_size=8
         )
 
-        # ==================== ROW 2: SHADER & PIPELINE WARMING DOCK ====================
-        self.canvas.create_text(274, 280, anchor="w", text="CENTRAL DE AQUECIMENTO — SHADERS E PIPELINES", fill=C_TEXT, font=("Segoe UI", 9, "bold"))
-        self.txt_cache_status = self.canvas.create_text(274, 300, anchor="w", text="", fill=C_MUTED, font=("Consolas", 8))
-        self.txt_stream_cache = self.canvas.create_text(1042, 280, anchor="e", text="", fill=C_CYAN, font=("Consolas", 8, "bold"))
+        # ==================== ROW 2: SLIM SHADER & PIPELINE WARMING DOCK ====================
+        self.canvas.create_text(274, 301, anchor="w", text="CENTRAL DE AQUECIMENTO — SHADERS E PIPELINES", fill=C_TEXT, font=("Segoe UI", 9, "bold"))
+        self.txt_cache_status = self.canvas.create_text(274, 319, anchor="w", text="", fill=C_MUTED, font=("Consolas", 8))
+        self.txt_stream_cache = self.canvas.create_text(1042, 301, anchor="e", text="", fill=C_CYAN, font=("Consolas", 8, "bold"))
 
         self.btn_warm_shaders = DeckButton(
             self.canvas,
             274,
-            320,
+            334,
             246,
-            82,
+            58,
             "AQUECER SHADERS",
             (22, 31, 48),
             (30, 42, 66),
             lambda: self._start_warm_job("shaders"),
-            radius=10,
-            font_size=11,
+            radius=9,
+            font_size=10,
             subtitle="Traduz shaders DXIL para o cache",
         )
         self.btn_warm_pipes = DeckButton(
             self.canvas,
             534,
-            320,
+            334,
             246,
-            82,
+            58,
             "AQUECER PIPELINES",
             (22, 31, 48),
             (30, 42, 66),
             lambda: self._start_warm_job("warm"),
-            radius=10,
-            font_size=11,
+            radius=9,
+            font_size=10,
             subtitle="Compila PSOs da GPU antes do jogo",
         )
         self.btn_preload_all = DeckButton(
             self.canvas,
             794,
-            320,
+            334,
             248,
-            82,
+            58,
             "PRE-COMPILAR TUDO",
             (16, 114, 92),
             (28, 134, 152),
             lambda: self._start_warm_job("preload"),
-            radius=10,
-            font_size=11,
+            radius=9,
+            font_size=10,
             subtitle="Shaders + Pipelines + Biblioteca",
             text_color=(255, 255, 255),
             sub_color=(220, 245, 240),
@@ -448,15 +453,15 @@ class VictoryEngineDeckApp:
         self.btn_stop_job = DeckButton(
             self.canvas,
             794,
-            320,
+            334,
             248,
-            82,
+            58,
             "PARAR AQUECIMENTO",
             (164, 34, 48),
             (204, 52, 64),
             self._stop_warm_job,
-            radius=10,
-            font_size=11,
+            radius=9,
+            font_size=10,
             subtitle="Interrompe salvando o progresso",
             text_color=(255, 255, 255),
             sub_color=(255, 214, 218),
@@ -464,27 +469,30 @@ class VictoryEngineDeckApp:
         self.btn_stop_job.set_visible(False)
 
         # ==================== ROW 3 LEFT: LIVE TELEMETRY CONSOLE ====================
-        self.txt_console_title = self.canvas.create_text(274, 456, anchor="w", text="CONSOLE DE TELEMETRIA AO VIVO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
-        self.txt_console_sub = self.canvas.create_text(756, 456, anchor="e", text="", fill=C_GREEN, font=("Consolas", 8, "bold"))
-        self.canvas.create_rectangle(274, 472, 756, 482, fill="#0A0F18", outline="#283852", width=1)
-        self.bar_job = self.canvas.create_rectangle(275, 473, 275, 481, fill=C_GREEN, outline="")
+        self.txt_console_title = self.canvas.create_text(274, 434, anchor="w", text="CONSOLE DE TELEMETRIA AO VIVO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
+        self.txt_console_sub = self.canvas.create_text(672, 434, anchor="e", text="", fill=C_GREEN, font=("Consolas", 8, "bold"))
+        self.btn_open_log = DeckButton(
+            self.canvas, 682, 423, 74, 22, "VER LOG", (22, 31, 48), (30, 44, 66), self._on_open_game_log, radius=6, font_size=7
+        )
+        self.canvas.create_rectangle(274, 452, 756, 460, fill="#0A0F18", outline="#283852", width=1)
+        self.bar_job = self.canvas.create_rectangle(275, 453, 275, 459, fill=C_GREEN, outline="")
 
-        self.canvas.create_rectangle(274, 492, 756, 612, fill="#0A0E16", outline="#1F2C42", width=1)
+        self.canvas.create_rectangle(274, 470, 756, 616, fill="#0A0E16", outline="#1F2C42", width=1)
         self.txt_log_lines = [
-            self.canvas.create_text(284, 506 + i * 21, anchor="w", text="", fill=C_MUTED, font=("Consolas", 8))
-            for i in range(5)
+            self.canvas.create_text(284, 485 + i * 22, anchor="w", text="", fill=C_MUTED, font=("Consolas", 8))
+            for i in range(6)
         ]
 
         # ==================== ROW 3 RIGHT: LAUNCH BAY ====================
-        self.canvas.create_text(808, 456, anchor="w", text="PAINEL DE LANÇAMENTO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
-        self.dot_status = self.canvas.create_oval(808, 478, 818, 488, fill=C_GREEN, outline="")
-        self.txt_status = self.canvas.create_text(826, 483, anchor="w", text="", fill=C_TEXT, font=("Segoe UI", 8, "bold"), width=216)
-        self.txt_status_hint = self.canvas.create_text(808, 514, anchor="w", text="", fill=C_MUTED, font=("Segoe UI", 8), width=232)
+        self.canvas.create_text(808, 434, anchor="w", text="PAINEL DE LANÇAMENTO", fill=C_MUTED, font=("Segoe UI", 8, "bold"))
+        self.dot_status = self.canvas.create_oval(808, 454, 818, 464, fill=C_GREEN, outline="")
+        self.txt_status = self.canvas.create_text(826, 459, anchor="w", text="", fill=C_TEXT, font=("Segoe UI", 8, "bold"), width=216)
+        self.txt_status_hint = self.canvas.create_text(808, 488, anchor="w", text="", fill=C_MUTED, font=("Segoe UI", 8), width=232)
 
         self.btn_play = DeckButton(
             self.canvas,
             808,
-            546,
+            550,
             234,
             66,
             "INICIAR JOGO",
@@ -522,12 +530,21 @@ class VictoryEngineDeckApp:
         if len(line) > 74:
             line = line[:71] + "..."
         self.activity_log.append(line)
-        if len(self.activity_log) > 5:
-            self.activity_log = self.activity_log[-5:]
+        if len(self.activity_log) > 6:
+            self.activity_log = self.activity_log[-6:]
         for idx, item_id in enumerate(self.txt_log_lines):
             txt = self.activity_log[idx] if idx < len(self.activity_log) else ""
             col = C_TEXT if idx == len(self.activity_log) - 1 else C_MUTED
             self.canvas.itemconfigure(item_id, text=txt, fill=col)
+
+    def _on_open_game_log(self) -> None:
+        if not self.game_log_path.exists():
+            messagebox.showinfo("Log do Jogo", "Ainda não há log gravado. Inicie o jogo primeiro para gerar launcher\\last-game.log.")
+            return
+        try:
+            os.startfile(str(self.game_log_path))
+        except Exception as exc:
+            messagebox.showerror("Erro ao abrir log", str(exc))
 
     def _select_engine(self, engine: str) -> None:
         if (self.game_proc and self.game_proc.poll() is None) or (self.job_proc and self.job_proc.poll() is None):
@@ -595,22 +612,24 @@ class VictoryEngineDeckApp:
             if self.cfg.preset == pkey:
                 btn.set_style(
                     str(pdata["label"]),
-                    (46, 34, 18) if is_potato_btn else (24, 38, 56),
-                    (62, 44, 22) if is_potato_btn else (30, 50, 72),
+                    (48, 34, 18) if is_potato_btn else (22, 36, 54),
+                    (66, 46, 22) if is_potato_btn else (30, 50, 74),
                     subtitle=str(pdata["subtitle"]),
-                    outline=(*card_acc, 240),
+                    outline=(*card_acc, 245),
                     text_color=(255, 255, 255),
                     sub_color=card_acc,
+                    left_bar=card_acc,
                 )
             else:
                 btn.set_style(
                     str(pdata["label"]),
-                    (26, 22, 16) if is_potato_btn else (18, 24, 36),
-                    (26, 22, 16) if is_potato_btn else (18, 24, 36),
+                    (24, 21, 16) if is_potato_btn else (18, 24, 36),
+                    (24, 21, 16) if is_potato_btn else (18, 24, 36),
                     subtitle=str(pdata["subtitle"]),
-                    outline=(140, 96, 30, 190) if is_potato_btn else (42, 56, 80, 190),
-                    text_color=(245, 210, 150) if is_potato_btn else (192, 204, 222),
-                    sub_color=(180, 140, 82) if is_potato_btn else (122, 136, 160),
+                    outline=(140, 96, 30, 195) if is_potato_btn else (42, 56, 80, 195),
+                    text_color=(245, 210, 150) if is_potato_btn else (196, 208, 226),
+                    sub_color=(180, 140, 82) if is_potato_btn else (126, 140, 164),
+                    left_bar=None,
                 )
 
         # Game dir & active profile summary
@@ -619,9 +638,10 @@ class VictoryEngineDeckApp:
             if eng == "amd_rx580":
                 summary = "MODO POTATO 4GB · 720p · 8GB RAM · L0 1GB · MipDrop 3 · Low Pagefile"
             else:
-                cit = " · Citizen FPS" if self.cfg.citizen_fps_pack else ""
-                cull = f" · CPU Cull {self.cfg.rage_cpu_cull}" if self.cfg.rage_cpu_cull in ("1", "2") else ""
-                summary = f"MODO POTATO 8GB · v22{cit}{cull} · F4 Carros"
+                cit = " · Citizen" if self.cfg.citizen_fps_pack else ""
+                cull = f" · Cull {self.cfg.rage_cpu_cull}" if self.cfg.rage_cpu_cull in ("1", "2", "3") else ""
+                shd = " · Sem Sombra" if self.cfg.rage_no_shadows else ""
+                summary = f"POTATO v22{shd}{cit}{cull} · LOD {self.cfg.rage_lod_scale}"
         elif eng == "nvidia":
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
             if self.cfg.framegen == "dlss":
@@ -647,6 +667,21 @@ class VictoryEngineDeckApp:
             fsr_short = {"ultra-performance": "ULTRA", "performance": "PERF", "off": "OFF"}.get(self.cfg.rx580_fsr, self.cfg.rx580_fsr.upper())
             summary = f"{self.cfg.console.upper()} · {self.cfg.rx580_output} · THIN=1 + Skip RT · FSR {fsr_short} · MipDrop {self.cfg.rx580_mip_drop}"
         self.canvas.itemconfigure(self.txt_profile_summary, text=summary, fill=hex_col)
+
+        # Active CPU optimizations micro-status in Row 1 Right card
+        if eng == "amd_rx580":
+            self.canvas.itemconfigure(self.txt_cpu_boosts, text="RX 580: AllocatorPool · Skip WC · F8 Menu", fill=hex_col)
+        else:
+            boosts = ["AVX2 SIMD"]
+            if self.cfg.title_priority_max in ("0", "1"):
+                boosts.append("Priority Cap")
+            if self.cfg.heap_hooks == "on":
+                boosts.append("HeapHooks")
+            if self.cfg.submit_split == "on":
+                boosts.append("SplitSubmit")
+            if self.cfg.is_potato_preset():
+                boosts.append("Zero-Wait")
+            self.canvas.itemconfigure(self.txt_cpu_boosts, text="CPU Onda 21: " + " · ".join(boosts[:3]), fill=hex_col)
 
         # Storage detection (SSD/NVMe vs Mechanical HDD -> Modo HD Turbo badge)
         storage_plan = resolve_storage_plan(self.cfg)
@@ -679,17 +714,29 @@ class VictoryEngineDeckApp:
             self.btn_warm_shaders.set_style("AQUECER SHADERS", (22, 31, 48), (30, 42, 66), subtitle="Traduz todos os shaders DXIL p/ cache")
             self.btn_warm_pipes.set_style("AQUECER PIPELINES", (22, 31, 48), (30, 42, 66), subtitle=f"victory warm --jobs {self.cfg.warm_jobs} (PSOs)")
 
-        dark_acc1 = tuple(int(c * 0.68) for c in acc)
-        dark_acc2 = tuple(int(c * 0.68) for c in acc2)
-        self.btn_preload_all.set_style(
-            "PRE-COMPILAR TUDO",
-            dark_acc1,  # type: ignore[arg-type]
-            dark_acc2,  # type: ignore[arg-type]
-            subtitle="Shaders + Pipelines + Biblioteca",
-            outline=(*acc, 240),
-            text_color=(255, 255, 255),
-            sub_color=(236, 244, 252),
-        )
+        if self.cache_status.is_warm:
+            # Demote Pre-Compile when cache is already warm so INICIAR JOGO is the single primary hero CTA
+            self.btn_preload_all.set_style(
+                "PRE-COMPILAR TUDO",
+                (22, 31, 48),
+                (30, 44, 66),
+                subtitle="Cache já aquecido (re-aquecer)",
+                outline=(*acc, 180),
+                text_color=(226, 236, 248),
+                sub_color=acc,
+            )
+        else:
+            dark_acc1 = tuple(int(c * 0.68) for c in acc)
+            dark_acc2 = tuple(int(c * 0.68) for c in acc2)
+            self.btn_preload_all.set_style(
+                "PRE-COMPILAR TUDO",
+                dark_acc1,  # type: ignore[arg-type]
+                dark_acc2,  # type: ignore[arg-type]
+                subtitle="Shaders + Pipelines + Biblioteca",
+                outline=(*acc, 240),
+                text_color=(255, 255, 255),
+                sub_color=(236, 244, 252),
+            )
 
         # Memory cleaner toggle
         if self.cfg.mem_clean_enabled:
@@ -772,12 +819,12 @@ class VictoryEngineDeckApp:
                 )
                 self.canvas.itemconfigure(self.txt_status_hint, text=hint)
 
-        # Keep bottom telemetry bar immediately synchronized on engine/cache changes
+        # Keep bottom telemetry bar immediately synchronized on engine/cache changes (no fake active 100% progress!)
         if not game_running and not job_running:
-            st_lbl = "CACHE PRÉ-AQUECIDO" if self.cache_status.is_warm else "CACHE AGUARDANDO AQUECIMENTO"
+            st_lbl = "CACHE PRONTO" if self.cache_status.is_warm else "CACHE FRIO"
             self.canvas.itemconfigure(self.txt_console_sub, text=st_lbl, fill=hex_col if self.cache_status.is_warm else C_AMBER)
-            self.canvas.coords(self.bar_job, 275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481)
-            self.canvas.itemconfigure(self.bar_job, fill=hex_col if self.cache_status.is_warm else C_AMBER)
+            self.canvas.coords(self.bar_job, 275, 453, 275 + (480 if self.cache_status.is_warm else 96), 459)
+            self.canvas.itemconfigure(self.bar_job, fill="#1B3A33" if self.cache_status.is_warm else C_AMBER)
 
     # ---- Crash-Proof 100ms UI Queue Pump & 1-Second Telemetry Loop ----
 
@@ -838,7 +885,7 @@ class VictoryEngineDeckApp:
         self.canvas.itemconfigure(self.txt_mem_pct, text=f"{pct}% EM USO")
         ram_w = int(312 * max(0.0, min(1.0, pct / 100.0)))
         ram_col = C_RED if pct >= 88 else (C_AMBER if pct >= 76 else C_CYAN)
-        self.canvas.coords(self.bar_ram, 729, 145, 729 + ram_w, 153)
+        self.canvas.coords(self.bar_ram, 729, 142, 729 + ram_w, 150)
         self.canvas.itemconfigure(self.bar_ram, fill=ram_col)
         self.canvas.itemconfigure(self.txt_mem_stats, text=f"Limpezas: {self.trim_count} · Liberado: +{self.trim_freed_total_gib:.1f} GiB")
 
@@ -879,27 +926,27 @@ class VictoryEngineDeckApp:
             if p.total > 0:
                 pct_j = int(round((p.fraction or 0.0) * 100))
                 self.canvas.itemconfigure(self.txt_console_sub, text=f"{p.stage} · {p.count}/{p.total} ({pct_j}%)", fill=C_AMBER)
-                self.canvas.coords(self.bar_job, 275, 473, 275 + int(480 * (p.fraction or 0.0)), 481)
+                self.canvas.coords(self.bar_job, 275, 453, 275 + int(480 * (p.fraction or 0.0)), 459)
             else:
                 pulse = (int(time.monotonic() * 4) % 10) / 10.0
                 self.canvas.itemconfigure(self.txt_console_sub, text=f"{p.stage} · {p.count} ({p.elapsed_s}s)", fill=C_AMBER)
                 sx = 275 + int(340 * pulse)
-                self.canvas.coords(self.bar_job, sx, 473, sx + 140, 481)
+                self.canvas.coords(self.bar_job, sx, 453, sx + 140, 459)
             self.canvas.itemconfigure(self.bar_job, fill=C_AMBER)
         elif game_running and self.game_proc is not None:
             self.canvas.itemconfigure(self.txt_console_title, text="TELEMETRIA DO PROCESSO DO JOGO")
             pram = query_process_ram(self.game_proc.pid)
-            sub = f"WS {pram[0]:.1f} GiB · CMT {pram[1]:.1f} GiB · Trim em {remaining}s" if pram else f"PID {self.game_proc.pid} ativo"
+            sub = f"WS {pram[0]:.1f}G · CMT {pram[1]:.1f}G · Trim {remaining}s" if pram else f"PID {self.game_proc.pid} ativo"
             self.canvas.itemconfigure(self.txt_console_sub, text=sub, fill=hex_col)
             frac = 1.0 - (remaining / max(1, interval)) if self.cfg.mem_clean_enabled else 0.0
-            self.canvas.coords(self.bar_job, 275, 473, 275 + int(480 * max(0.0, min(1.0, frac))), 481)
+            self.canvas.coords(self.bar_job, 275, 453, 275 + int(480 * max(0.0, min(1.0, frac))), 459)
             self.canvas.itemconfigure(self.bar_job, fill=hex_col)
         else:
             self.canvas.itemconfigure(self.txt_console_title, text="CONSOLE DE TELEMETRIA AO VIVO")
-            st_lbl = "CACHE PRÉ-AQUECIDO" if self.cache_status.is_warm else "CACHE AGUARDANDO AQUECIMENTO"
+            st_lbl = "CACHE PRONTO" if self.cache_status.is_warm else "CACHE FRIO"
             self.canvas.itemconfigure(self.txt_console_sub, text=st_lbl, fill=hex_col if self.cache_status.is_warm else C_AMBER)
-            self.canvas.coords(self.bar_job, 275, 473, 275 + (480 if self.cache_status.is_warm else 110), 481)
-            self.canvas.itemconfigure(self.bar_job, fill=hex_col if self.cache_status.is_warm else C_AMBER)
+            self.canvas.coords(self.bar_job, 275, 453, 275 + (480 if self.cache_status.is_warm else 96), 459)
+            self.canvas.itemconfigure(self.bar_job, fill="#1B3A33" if self.cache_status.is_warm else C_AMBER)
 
     def _extract_crash_hint(self) -> str:
         """Reads the most useful diagnostic line from `last-game.log` after a non-zero exit."""
@@ -1323,7 +1370,7 @@ class VictoryEngineDeckApp:
         menu.add_command(label="Pasta de Mods (mods/citizen)", command=lambda: self._open_folder_safe(citizen_p, create_if_missing=True))
         menu.tk_popup(self.root.winfo_rootx() + 240, self.root.winfo_rooty() + 545)
 
-    # ---- 4-Tab Engine-Aware Settings Modal (AconteseNvidia-inspired simple controls) ----
+    # ---- 5-Tab Scrollable Modern Control Center (v2.6 · Pill Toggles + Card Rows) ----
 
     def open_settings(self, initial_tab: str = "image") -> None:
         if self.settings_win is not None and self.settings_win.winfo_exists():
@@ -1336,12 +1383,12 @@ class VictoryEngineDeckApp:
 
         win = tk.Toplevel(self.root)
         self.settings_win = win
-        win.title(f"Configurações · {meta['name']}")
+        win.title(f"Configurações Avançadas · {meta['name']}")
         win.configure(bg=C_MODAL)
         win.resizable(False, False)
-        mw, mh = 720, 780
+        mw, mh = 780, 640
         px = self.root.winfo_x() + (WIN_W - mw) // 2
-        py = max(8, self.root.winfo_y() + (WIN_H - mh) // 2)
+        py = max(12, self.root.winfo_y() + (WIN_H - mh) // 2)
         win.geometry(f"{mw}x{mh}+{max(0, px)}+{py}")
         win.transient(self.root)
         win.grab_set()
@@ -1351,10 +1398,10 @@ class VictoryEngineDeckApp:
         style.theme_use("clam")
         style.configure(
             "Deck.TCombobox",
-            fieldbackground="#162033",
+            fieldbackground="#162135",
             background="#1E2D45",
             foreground=C_TEXT,
-            darkcolor="#162033",
+            darkcolor="#162135",
             lightcolor="#1E2D45",
             bordercolor="#314668",
             arrowcolor=hex_acc,
@@ -1362,56 +1409,97 @@ class VictoryEngineDeckApp:
         )
         style.map(
             "Deck.TCombobox",
-            fieldbackground=[("readonly", "#162033"), ("active", "#1C2A42")],
+            fieldbackground=[("readonly", "#162135"), ("active", "#1D2C45")],
             foreground=[("readonly", C_TEXT), ("active", "#FFFFFF")],
-            selectbackground=[("readonly", "#162033")],
+            selectbackground=[("readonly", "#162135")],
             selectforeground=[("readonly", C_TEXT)],
             background=[("active", "#293E5E")],
         )
-        win.option_add("*TCombobox*Listbox.background", "#162033")
+        style.configure(
+            "Deck.Vertical.TScrollbar",
+            gripcount=0,
+            background="#263650",
+            darkcolor="#162033",
+            lightcolor="#162033",
+            troughcolor="#0C111C",
+            bordercolor="#0C111C",
+            arrowcolor="#7A90B0",
+            width=10,
+        )
+        win.option_add("*TCombobox*Listbox.background", "#162135")
         win.option_add("*TCombobox*Listbox.foreground", C_TEXT)
         win.option_add("*TCombobox*Listbox.selectBackground", "#27476E")
 
         outer = tk.Frame(win, bg=C_MODAL, highlightbackground=hex_acc, highlightthickness=1, padx=20, pady=14)
         outer.pack(fill="both", expand=True, padx=10, pady=10)
 
-        tk.Label(outer, text=f"CONFIGURAÇÕES — {str(meta['name']).upper()}", bg=C_MODAL, fg=hex_acc, font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        # Header
+        hdr_row = tk.Frame(outer, bg=C_MODAL)
+        hdr_row.pack(fill="x", pady=(0, 8))
+        tk.Label(hdr_row, text=f"CENTRAL DE CONFIGURAÇÕES — {str(meta['name']).upper()}", bg=C_MODAL, fg=hex_acc, font=("Segoe UI", 12, "bold")).pack(anchor="w")
         tk.Label(
-            outer,
-            text=f"Modo atual: {meta['tech']} · Cache isolado em {Path(self.cfg.active_cache_dir()).name}",
+            hdr_row,
+            text=f"{meta['tech']}  ·  Cache: {Path(self.cfg.active_cache_dir()).name}",
             bg=C_MODAL,
             fg=C_MUTED,
-            font=("Segoe UI", 8),
-        ).pack(anchor="w", pady=(2, 10))
+            font=("Consolas", 8),
+        ).pack(anchor="w", pady=(2, 0))
 
-        # Friendly label maps
+        # Friendly value maps (preserving ALL granular Potato + Hydra + Onda 21 values!)
         vram_lbl = {"auto": "Automático", "6gb": "6 GB Seguro (720p)", "8gb": "8 GB Seguro", "12gb": "12 GB+ Padrão"}
         res_lbl = {"1440": "2560x1440", "1080to1440": "1080p para 1440p", "4k": "3840x2160 (4K)"}
-        fps_lbl = {"0": "Sem limite", "30": "30 (do jogo)", "60": "60", "120": "120"}
+        fps_lbl = {"0": "Sem limite", "30": "30 FPS", "60": "60 FPS", "120": "120 FPS"}
         tex_room_lbl = {"auto": "Automático", "70": "70%", "80": "80%", "86": "86%", "90": "90%", "92": "92%"}
         leave_lbl = {"perf": "Máximo FPS (RT morto + Calor)", "basic": "Básico (Calor + Desfrag)", "off": "Rodar tudo (mais lento)"}
         port_lbl = {"auto": "Automático", "on": "Ligado (1)", "off": "Desligado (0)"}
-        shadow_lbl = {"2": "1024px (Máx FPS)", "1": "1280px (Leve)", "off": "Original"}
-        cull_lbl = {"4.5": "Agressivo (4.5 · +FPS)", "2.0": "Moderado (2.0)", "off": "Original"}
+        shadow_lbl = {"2": "1024px (Leve)", "1": "1280px (Médio)", "off": "Original"}
+        lod_lbl = {
+            "0.01": "0.01 · 60m (Ultra Potato)",
+            "0.035": "0.035 · 83m (Potato Pro)",
+            "0.06": "0.06 · 107m (Estrada)",
+            "0.15": "0.15 · 193m (Médio-Curto)",
+            "0.25": "0.25 · 288m (Turbo)",
+            "0.35": "0.35 · 383m (Equilibrado)",
+            "0.5": "0.50 · 525m (Leve)",
+            "off": "Original (Stock)",
+        }
+        cull_lbl = {
+            "96.0": "96.0 (Ultra Driving)",
+            "48.0": "48.0 (Potato Pro)",
+            "16.0": "16.0 (Alto)",
+            "4.5": "4.5 (Agressivo)",
+            "2.0": "2.0 (Moderado)",
+            "1.0": "1.0 (Mínimo)",
+            "off": "Original",
+        }
+        veh_lbl = {
+            "8.0": "8.0 (Low-Poly Máx FPS)",
+            "4.0": "4.0 (Alto)",
+            "2.0": "2.0 (Turbo)",
+            "1.0": "1.0 (Leve)",
+            "off": "Original",
+        }
+        flat_lbl = {"auto": "Automático (On no Potato)", "on": "Ligado (1x1 Chão Liso)", "off": "Desligado (Normal)"}
+        subr_lbl = {"auto": "Automático", "2": "2 Threads (6-Core Ideal)", "4": "4 Threads (8+ Cores)"}
         cpu_cull_lbl = {
             "off": "Desligado (Original)",
             "1": "Viewports OFF (1)",
-            "2": "Máximo + Low Pop (2 · +FPS)",
+            "2": "Low Pop 1/1/2 (2 · +FPS)",
+            "3": "Zero Spawn 0/0/0 (3 · Máx FPS)",
         }
-        hdd_lbl = {
-            "auto": "Automático (HD/SSD)",
-            "on": "Forçado ON (Slabs 512K)",
-            "off": "Desligado (SSD)",
+        lift_lbl = {
+            "0": "0% (Desligado)",
+            "0.03": "10% (Sutil)",
+            "0.06": "20% (Leve)",
+            "0.09": "30% (Médio)",
+            "0.15": "50% (Alto)",
+            "0.21": "70% (Forte)",
+            "0.3": "100% (Máximo)",
         }
-
-        def _lod_to_label(lod: str, veh: str) -> str:
-            if lod == "0.25":
-                return "Turbo (0.25 + Carros)"
-            if lod == "0.35":
-                return "Equilibrado (0.35)"
-            if lod == "0.5":
-                return "Leve (0.50)"
-            return "Original" if veh == "off" else "Leve (0.50)"
+        f4_lbl = {"off": "Manual (Tecla F4)", "3d": "Abrir auto ao entrar no 3D", "1": "Abrir auto no boot"}
+        prio_lbl = {"0": "Normal (Onda 21 · +FPS)", "1": "Above Normal (1)", "off": "Desligado (Stock)"}
+        tri_lbl = {"auto": "Automático (Padrão)", "on": "Forçado Ligado (1)", "off": "Forçado Desligado (0)"}
+        hdd_lbl = {"auto": "Automático (HD/SSD)", "on": "Forçado ON (Slabs 512K)", "off": "Desligado (SSD)"}
 
         def _fg_to_label(fg: str, mult: int) -> str:
             if fg == "fsr":
@@ -1427,187 +1515,292 @@ class VictoryEngineDeckApp:
                 return "amd_rdna_exe"
             return "victory_exe"
 
-        v: Dict[str, tk.StringVar] = {
+        sv: Dict[str, tk.StringVar] = {
             "dlss_mode": tk.StringVar(value=self.cfg.dlss_mode),
             "dlss_preset": tk.StringVar(value=self.cfg.dlss_preset),
             "fg_choice": tk.StringVar(value=_fg_to_label(self.cfg.framegen, self.cfg.framegen_mult)),
             "vram_mode": tk.StringVar(value=vram_lbl.get(self.cfg.vram_mode, "Automático")),
             "console": tk.StringVar(value=self.cfg.console),
             "series_x_res": tk.StringVar(value=res_lbl.get(self.cfg.series_x_res, "2560x1440")),
-            "fps_max": tk.StringVar(value=fps_lbl.get(self.cfg.fps_max, "60")),
+            "fps_max": tk.StringVar(value=fps_lbl.get(self.cfg.fps_max, "60 FPS")),
             "texture_room_pct": tk.StringVar(value=tex_room_lbl.get(self.cfg.texture_room_pct, "Automático")),
-            # Screen & input
-            "fullscreen": tk.StringVar(value="Ligada" if self.cfg.fullscreen else "Desligada"),
-            "fps_line": tk.StringVar(value="Ligado" if self.cfg.fps_line else "Desligado"),
-            "hud_panel": tk.StringVar(value="Ligado" if self.cfg.hud_panel else "Desligado"),
-            "shader_banner": tk.StringVar(value="Ligado" if self.cfg.shader_banner else "Desligado"),
-            "mouse_capture": tk.StringVar(value="Ligado" if self.cfg.mouse_capture else "Desligado"),
-            "ime_english": tk.StringVar(value="Ligado" if self.cfg.ime_english else "Desligado"),
             "mem_interval": tk.StringVar(value=f"{self.cfg.mem_clean_interval_s}s" if self.cfg.mem_clean_enabled else "Desligada"),
             "warm_jobs": tk.StringVar(value=str(self.cfg.warm_jobs)),
-            # Lighting & effects + Hydra stage15 RAGE 9 quality controls (v21)
-            "rage_low_shadows": tk.StringVar(value=shadow_lbl.get(self.cfg.rage_low_shadows, "1024px (Máx FPS)")),
-            "rage_low_volumetric": tk.StringVar(value="128px Leve (+FPS)" if self.cfg.rage_low_volumetric else "Original"),
-            "rage_lod_combo": tk.StringVar(value=_lod_to_label(self.cfg.rage_lod_scale, self.cfg.rage_vehicle_lod)),
-            "rage_small_cull": tk.StringVar(value=cull_lbl.get(self.cfg.rage_small_cull, "Moderado (2.0)")),
-            "rage_foliage_turbo": tk.StringVar(value="Turbo (+FPS · 6 patches)" if self.cfg.rage_foliage_turbo else "Original"),
-            "citizen_fps_pack": tk.StringVar(value="Ligado (+FPS · VFS sem .rpf)" if self.cfg.citizen_fps_pack else "Desligado"),
+            "f4_modmenu_open": tk.StringVar(value=f4_lbl.get(self.cfg.f4_modmenu_open, "Manual (Tecla F4)")),
+            # RAGE 9 & Potato
+            "rage_low_shadows": tk.StringVar(value=shadow_lbl.get(self.cfg.rage_low_shadows, "1024px (Leve)")),
+            "rage_lod_scale": tk.StringVar(value=lod_lbl.get(self.cfg.rage_lod_scale, "0.25 · 288m (Turbo)")),
+            "rage_small_cull": tk.StringVar(value=cull_lbl.get(self.cfg.rage_small_cull, "2.0 (Moderado)")),
+            "rage_vehicle_lod": tk.StringVar(value=veh_lbl.get(self.cfg.rage_vehicle_lod, "2.0 (Turbo)")),
+            "rage_flat_textures": tk.StringVar(value=flat_lbl.get(self.cfg.rage_flat_textures, "Automático (On no Potato)")),
+            "rage_subrender_threads": tk.StringVar(value=subr_lbl.get(self.cfg.rage_subrender_threads, "Automático")),
             "rage_cpu_cull": tk.StringVar(value=cpu_cull_lbl.get(self.cfg.rage_cpu_cull, "Desligado (Original)")),
+            # Light & effects
             "ambient": tk.StringVar(value="Desligada" if self.cfg.ambient == "off" else self.cfg.ambient),
-            "ambient_specular": tk.StringVar(value="Ligado" if self.cfg.ambient_specular else "Desligado"),
             "ambient_air": tk.StringVar(value="Sem limite" if self.cfg.ambient_air == "off" else self.cfg.ambient_air),
+            "shadow_lift": tk.StringVar(value=lift_lbl.get(self.cfg.shadow_lift, "0% (Desligado)")),
             "leave_out_mode": tk.StringVar(value=leave_lbl.get(self.cfg.leave_out_mode, "Máximo FPS (RT morto + Calor)")),
-            "early_depth": tk.StringVar(value="Ligado" if self.cfg.early_depth else "Desligado"),
-            "water_light": tk.StringVar(value="Ligada" if self.cfg.water_light else "Desligada"),
-            "bvh_builder": tk.StringVar(value="Ligado (lento)" if self.cfg.bvh_builder else "Desligado"),
-            # Engine, HDD Turbo & CPU
+            # Engine & CPU
             "hdd_mode": tk.StringVar(value=hdd_lbl.get(self.cfg.hdd_mode, "Automático (HD/SSD)")),
-            "fast_cores": tk.StringVar(value="Ligado" if self.cfg.fast_cores else "Desligado"),
-            "placed_order": tk.StringVar(value="Ligado" if self.cfg.placed_order else "Desligado"),
-            "send_turbo_pack": tk.StringVar(value="Ligado" if self.cfg.send_turbo_pack else "Desligado"),
+            "title_priority_max": tk.StringVar(value=prio_lbl.get(self.cfg.title_priority_max, "Normal (Onda 21 · +FPS)")),
+            "heap_hooks": tk.StringVar(value=tri_lbl.get(self.cfg.heap_hooks, "Automático (Padrão)")),
+            "submit_split": tk.StringVar(value=tri_lbl.get(self.cfg.submit_split, "Automático (Padrão)")),
             "relay_stage": tk.StringVar(value=self.cfg.relay_stage),
             "card_steps_stage": tk.StringVar(value=self.cfg.card_steps_stage),
             "indirect_batch_stage": tk.StringVar(value=self.cfg.indirect_batch_stage),
-            "wc_no_back": tk.StringVar(value="Ligado" if self.cfg.wc_no_back else "Desligado"),
-            "soft_views": tk.StringVar(value="Ligado" if self.cfg.soft_views else "Desligado"),
-            "d3d12_background": tk.StringVar(value="Ligada" if self.cfg.d3d12_background else "Desligada"),
             "port_constants_mode": tk.StringVar(value=port_lbl.get(self.cfg.port_constants_mode, "Automático")),
-            "ro_bar_rebar": tk.StringVar(value="Ligado (RTX 40/50)" if self.cfg.ro_bar_rebar else "Desligado (RTX 20/30)"),
-            # AMD RDNA2+ & RX 580
-            "amd_vram_safe": tk.StringVar(value="Ligado (8GB)" if self.cfg.amd_vram_safe else "Desligado (12GB+)"),
+            # RX 580
             "rx580_fsr": tk.StringVar(value=self.cfg.rx580_fsr),
             "rx580_output": tk.StringVar(value=self.cfg.rx580_output),
             "rx580_mip_drop": tk.StringVar(value=str(self.cfg.rx580_mip_drop)),
-            "rx580_audio_off": tk.StringVar(value="Desligado (+FPS)" if self.cfg.rx580_audio_off else "Ligado"),
-            "rx580_force_fallback": tk.StringVar(value="Forçado (Sem Mesh)" if self.cfg.rx580_force_fallback else "Automático"),
-            "rx580_quality_cut": tk.StringVar(value="Ativado (+FPS / Anti-Trava)" if self.cfg.rx580_quality_cut else "Desligado (Original)"),
-            "rx580_sun_shadow": tk.StringVar(value="Ligadas" if self.cfg.rx580_sun_shadow else "Desligadas (+FPS)"),
             "custom_exe": tk.StringVar(value=getattr(self.cfg, _active_exe_attr())),
         }
+        bv: Dict[str, tk.BooleanVar] = {
+            "fullscreen": tk.BooleanVar(value=self.cfg.fullscreen),
+            "fps_line": tk.BooleanVar(value=self.cfg.fps_line),
+            "hud_panel": tk.BooleanVar(value=self.cfg.hud_panel),
+            "shader_banner": tk.BooleanVar(value=self.cfg.shader_banner),
+            "mouse_capture": tk.BooleanVar(value=self.cfg.mouse_capture),
+            "ime_english": tk.BooleanVar(value=self.cfg.ime_english),
+            "rage_no_shadows": tk.BooleanVar(value=self.cfg.rage_no_shadows),
+            "rage_low_volumetric": tk.BooleanVar(value=self.cfg.rage_low_volumetric),
+            "rage_foliage_turbo": tk.BooleanVar(value=self.cfg.rage_foliage_turbo),
+            "citizen_fps_pack": tk.BooleanVar(value=self.cfg.citizen_fps_pack),
+            "ambient_specular": tk.BooleanVar(value=self.cfg.ambient_specular),
+            "early_depth": tk.BooleanVar(value=self.cfg.early_depth),
+            "water_light": tk.BooleanVar(value=self.cfg.water_light),
+            "bvh_builder": tk.BooleanVar(value=self.cfg.bvh_builder),
+            "fast_cores": tk.BooleanVar(value=self.cfg.fast_cores),
+            "placed_order": tk.BooleanVar(value=self.cfg.placed_order),
+            "send_turbo_pack": tk.BooleanVar(value=self.cfg.send_turbo_pack),
+            "wc_no_back": tk.BooleanVar(value=self.cfg.wc_no_back),
+            "soft_views": tk.BooleanVar(value=self.cfg.soft_views),
+            "d3d12_background": tk.BooleanVar(value=self.cfg.d3d12_background),
+            "ro_bar_rebar": tk.BooleanVar(value=self.cfg.ro_bar_rebar),
+            "amd_vram_safe": tk.BooleanVar(value=self.cfg.amd_vram_safe),
+            "rx580_audio_off": tk.BooleanVar(value=self.cfg.rx580_audio_off),
+            "rx580_force_fallback": tk.BooleanVar(value=self.cfg.rx580_force_fallback),
+            "rx580_quality_cut": tk.BooleanVar(value=self.cfg.rx580_quality_cut),
+            "rx580_sun_shadow": tk.BooleanVar(value=self.cfg.rx580_sun_shadow),
+        }
 
-        # Tab definitions
+        # Row tuple formats:
+        #   ("section", "TITLE")
+        #   ("choice", title, hint, sv_key, options)
+        #   ("toggle", title, hint, bv_key, on_text, off_text)
         if eng == "nvidia":
             tab_image = [
-                ("DLSS (Upscaling)", "Performance + Preset K entrega 1080p nítido com folga.", "dlss_mode", ["performance", "ultraperformance", "balanced", "quality", "dlaa", "off"]),
-                ("Modelo DLSS", "K = Transformer v1 (nítido e leve em RTX 20/30/40/50).", "dlss_preset", ["k", "j", "m", "l", "e", "auto"]),
-                ("Geração de Quadros", "FSR 3 (2x) em RTX 20/30; DLSS 2x (RTX 40) até 6x (RTX 50).", "fg_choice", ["Desligada", "FSR 3 (2x)", "DLSS 2x", "DLSS 3x", "DLSS 4x", "DLSS 5x", "DLSS 6x"]),
-                ("Orçamento de VRAM", "Auto aplica 6 GB Seguro na RTX 2060 e 12 GB+ na RTX 3060/5070.", "vram_mode", ["Automático", "6 GB Seguro (720p)", "8 GB Seguro", "12 GB+ Padrão"]),
-                ("VRAM para Texturas", "Automático usa 86% (ou 80% com Frame Gen ligado).", "texture_room_pct", ["Automático", "70%", "80%", "86%", "90%", "92%"]),
-                ("Perfil do Console", "Series S é mais leve e rápido; Series X tem mais detalhes.", "console", ["series-s", "series-x"]),
-                ("Resolução Series X", "Válido apenas quando o Perfil do Console está em Series X.", "series_x_res", ["2560x1440", "1080p para 1440p", "3840x2160 (4K)"]),
-                ("Limite de FPS", "Sem limite libera FPS máximo; 60/120 estabiliza frametime.", "fps_max", ["Sem limite", "120", "60", "30 (do jogo)"]),
+                ("section", "UPSCALING & QUADROS (NVIDIA RTX)"),
+                ("choice", "DLSS (Upscaling)", "UltraPerformance ou Performance + Preset K garantem melhor fluidez.", "dlss_mode", ["performance", "ultraperformance", "balanced", "quality", "dlaa", "off"]),
+                ("choice", "Modelo DLSS", "K = Transformer v1 (nítido e leve em RTX 20/30/40/50).", "dlss_preset", ["k", "j", "m", "l", "e", "auto"]),
+                ("choice", "Geração de Quadros", "FSR 3 (2x) em RTX 20/30; DLSS 2x (RTX 40) até 6x (RTX 50).", "fg_choice", ["Desligada", "FSR 3 (2x)", "DLSS 2x", "DLSS 3x", "DLSS 4x", "DLSS 5x", "DLSS 6x"]),
+                ("choice", "Limite de FPS", "Sem limite libera FPS máximo; 30/60 reduz calor e uso de CPU.", "fps_max", ["Sem limite", "120 FPS", "60 FPS", "30 FPS"]),
+                ("section", "ORÇAMENTO DE VRAM & CONSOLE"),
+                ("choice", "Orçamento de VRAM", "Auto aplica 6 GB Seguro na RTX 2060 e 12 GB+ na RTX 3060/5070.", "vram_mode", list(vram_lbl.values())),
+                ("choice", "VRAM para Texturas", "Automático usa ~93% sem FG ou 80% com Frame Gen ligado.", "texture_room_pct", list(tex_room_lbl.values())),
+                ("choice", "Perfil do Console", "Series S é muito mais leve na CPU em 6–8 núcleos.", "console", ["series-s", "series-x"]),
+                ("choice", "Resolução Series X", "Válido apenas quando o Perfil do Console está em Series X.", "series_x_res", list(res_lbl.values())),
             ]
         elif eng == "amd_rdna":
             tab_image = [
-                ("Modo VRAM Segura (8 GB)", "Reduz buffers/resolução para RX 6600 / RX 7600 8 GB.", "amd_vram_safe", ["Desligado (12GB+)", "Ligado (8GB)"]),
-                ("Geração de Quadros (FSR 3)", "FSR 3 dobra o FPS exibido em placas AMD RDNA2/3/4.", "fg_choice", ["Desligada", "FSR 3 (2x)"]),
-                ("VRAM para Texturas", "Automático usa 86% (ou 80% com Frame Gen ligado).", "texture_room_pct", ["Automático", "70%", "80%", "86%", "90%", "92%"]),
-                ("Perfil do Console", "Series S recomendado para maior FPS em 6–8 núcleos.", "console", ["series-s", "series-x"]),
-                ("Resolução Series X", "Válido apenas no perfil Series X.", "series_x_res", ["2560x1440", "1080p para 1440p", "3840x2160 (4K)"]),
-                ("Limite de FPS", "Sem limite libera FPS máximo; 60/120 evita picos no menu.", "fps_max", ["Sem limite", "120", "60", "30 (do jogo)"]),
+                ("section", "IMAGEM & VRAM (AMD RDNA2+)"),
+                ("toggle", "Modo VRAM Segura (8 GB)", "Reduz buffers/resolução p/ 720p em RX 6600 / RX 7600 8 GB.", "amd_vram_safe", "8GB SEGURO", "12GB+ PADRÃO"),
+                ("choice", "Geração de Quadros (FSR 3)", "FSR 3 dobra o FPS exibido em placas AMD RDNA2/3/4.", "fg_choice", ["Desligada", "FSR 3 (2x)"]),
+                ("choice", "VRAM para Texturas", "Automático usa 86% (ou 80% com Frame Gen ligado).", "texture_room_pct", list(tex_room_lbl.values())),
+                ("choice", "Perfil do Console", "Series S recomendado para maior FPS em 6–8 núcleos.", "console", ["series-s", "series-x"]),
+                ("choice", "Resolução Series X", "Válido apenas no perfil Series X.", "series_x_res", list(res_lbl.values())),
+                ("choice", "Limite de FPS", "Sem limite libera FPS máximo; 30/60 estabiliza frametime.", "fps_max", ["Sem limite", "120 FPS", "60 FPS", "30 FPS"]),
             ]
         else:
             tab_image = [
-                ("Resolução RX 580", "1280x720 é o mais estável em 8 GB VRAM.", "rx580_output", ["1280x720", "1600x900", "1920x1080"]),
-                ("Otimizações RX 580 (Anti-Trava)", "Patches de LOD/água/árvores do run_rx580.ps1 (+FPS, evita travar).", "rx580_quality_cut", ["Ativado (+FPS / Anti-Trava)", "Desligado (Original)"]),
-                ("Sombras do Sol (RX 580)", "Desligadas economizam muita GPU e VRAM na RX 580 8 GB.", "rx580_sun_shadow", ["Desligadas (+FPS)", "Ligadas"]),
-                ("AMD FidelityFX FSR", "Recomendado ultra-performance ou performance na RX 580.", "rx580_fsr", ["ultra-performance", "performance", "off"]),
-                ("Texture Mip Drop", "2 economiza bastante VRAM em 8 GB (0 = full).", "rx580_mip_drop", ["2", "1", "0", "3"]),
-                ("Áudio no Modo RX 580", "Desligar áudio alivia CPU durante carregamento e gameplay.", "rx580_audio_off", ["Desligado (+FPS)", "Ligado"]),
-                ("Emulação Mesh (Sem Mesh)", "Força Compute+VS para Polaris/Vega/RDNA1/GTX 10.", "rx580_force_fallback", ["Forçado (Sem Mesh)", "Automático"]),
-                ("Perfil do Console", "Series S obrigatório para caber em 8 GB VRAM.", "console", ["series-s", "series-x"]),
+                ("section", "AMD RX 580 / POLARIS / GTX 10 (SEM MESH SHADERS)"),
+                ("choice", "Resolução RX 580", "1280x720 é o mais estável em 8 GB VRAM.", "rx580_output", ["1280x720", "1600x900", "1920x1080"]),
+                ("toggle", "Otimizações RX 580 (Anti-Trava)", "Patches de LOD/água/árvores do run_rx580.ps1 (+FPS, evita travar).", "rx580_quality_cut", "ATIVADO", "ORIGINAL"),
+                ("toggle", "Sombras do Sol (RX 580)", "Desligadas economizam muita GPU e VRAM na RX 580 8 GB.", "rx580_sun_shadow", "LIGADAS", "DESLIGADAS"),
+                ("choice", "AMD FidelityFX FSR", "Recomendado ultra-performance ou performance na RX 580.", "rx580_fsr", ["ultra-performance", "performance", "off"]),
+                ("choice", "Texture Mip Drop", "2 ou 3 economiza bastante VRAM em 4–8 GB (0 = full).", "rx580_mip_drop", ["3", "2", "1", "0"]),
+                ("toggle", "Desligar Áudio (+FPS)", "Desligar áudio alivia CPU durante carregamento e gameplay.", "rx580_audio_off", "SEM ÁUDIO", "COM ÁUDIO"),
+                ("toggle", "Emulação Mesh (Compute+VS)", "Força emulação de Mesh Shaders para Polaris/Vega/RDNA1/GTX 10.", "rx580_force_fallback", "FORÇADO", "AUTOMÁTICO"),
+                ("choice", "Perfil do Console", "Series S obrigatório para caber em 8 GB VRAM.", "console", ["series-s", "series-x"]),
             ]
 
-        tab_screen = [
-            ("Tela Cheia (Sem Borda)", "Inicia o jogo direto em tela cheia sem bordas.", "fullscreen", ["Desligada", "Ligada"]),
-            ("FPS no Topo", "Barra compacta de FPS no topo da tela.", "fps_line", ["Ligado", "Desligado"]),
-            ("Painel Completo (F3)", "Telemetria completa: frametime, GPU, VRAM, CPU por núcleo e RAM.", "hud_panel", ["Ligado", "Desligado"]),
-            ("Banner de Shaders", "Aviso automático no topo central durante compilação de shaders.", "shader_banner", ["Ligado", "Desligado"]),
-            ("Capturar o Mouse", "Trava o cursor na janela do jogo ao usar mouse/teclado.", "mouse_capture", ["Desligado", "Ligado"]),
-            ("Teclado em Inglês (IME)", "Evita conflitos de acentuação ABNT2 no input do jogo.", "ime_english", ["Desligado", "Ligado"]),
-            ("Limpeza Automática de RAM", "Executa EmptyWorkingSet quando o uso de RAM passa de 78%.", "mem_interval", ["40s", "20s", "30s", "60s", "Desligada"]),
-            ("Processos no Warm", "4 processos para 16–24 GB RAM; 6–8 para 32 GB+ RAM.", "warm_jobs", ["2", "4", "6", "8"]),
+        tab_rage = [
+            ("section", "SOMBRAS, GEOMETRIA & RENDER DISTANCE (RAGE 9)"),
+            ("toggle", "Desligar Todas as Sombras (NO_SHADOWS)", "Corta passes de sombra do sol/mundo p/ ganho imediato de CPU e GPU.", "rage_no_shadows", "SEM SOMBRAS", "COM SOMBRAS"),
+            ("choice", "Atlas de Sombras (se ligadas)", "Reduz resolução do atlas de sombras quando NO_SHADOWS está desligado.", "rage_low_shadows", list(shadow_lbl.values())),
+            ("choice", "Distância de Render (LOD Scale)", "Controla quão longe ruas/prédios aparecem. 0.035=83m, 0.06=107m, 0.25=288m.", "rage_lod_scale", list(lod_lbl.values())),
+            ("choice", "Descarte de Objetos (Small Cull)", "Esconde arbustos e props pequenos. 48.0=Potato, 96.0=Ultra Driving.", "rage_small_cull", list(cull_lbl.values())),
+            ("choice", "LOD de Veículos (Traffic Bias)", "8.0 = carros low-poly p/ máximo FPS dirigindo; 0 = original.", "rage_vehicle_lod", list(veh_lbl.values())),
+            ("section", "POTATO, TEXTURAS LISAS & CPU DO JOGO"),
+            ("choice", "Texturas Lisas 1x1 (Chão/Paredes)", "Força mip 1x1 cor lisa no mundo/terreno mantendo HUD/minimapa nítidos.", "rage_flat_textures", list(flat_lbl.values())),
+            ("toggle", "Citizen FPS Pack (mods/citizen)", "VFS estilo FiveM: 60+ chaves visualsettings leves sem alterar os .rpf.", "citizen_fps_pack", "LIGADO", "DESLIGADO"),
+            ("choice", "RAGE 9 CPU Cull & População", "Desliga viewports f1..f7 e limita ou zera spawns (0/0/0) p/ aliviar CPU.", "rage_cpu_cull", list(cpu_cull_lbl.values())),
+            ("choice", "RAGE 9 SubRender Threads", "2 threads é o ponto ótimo em CPUs 6-core (Ryzen 5 5600GT / i5).", "rage_subrender_threads", list(subr_lbl.values())),
+            ("toggle", "Vegetação & Tesselação Turbo", "6 patches Hydra: árvores, grama, volumetria, tesselação e sombras extras.", "rage_foliage_turbo", "TURBO", "ORIGINAL"),
+            ("toggle", "Nuvens / Névoa Volumétrica Leve", "Reduz malha volumétrica para 128px na engine (+FPS e -VRAM).", "rage_low_volumetric", "128PX LEVE", "ORIGINAL"),
         ]
 
         tab_light = [
-            ("Sombras RAGE 9 (Hydra)", "Reduz atlas de sombra na engine (+FPS, visual limpo na v21).", "rage_low_shadows", ["1024px (Máx FPS)", "1280px (Leve)", "Original"]),
-            ("Nuvens / Névoa RAGE 9", "Reduz malha volumétrica para 128px na engine (+FPS e -VRAM).", "rage_low_volumetric", ["128px Leve (+FPS)", "Original"]),
-            ("Escala LOD + Veículos", "Ajusta LOD de cenário e carros na engine (+15–22% FPS na v21).", "rage_lod_combo", ["Turbo (0.25 + Carros)", "Equilibrado (0.35)", "Leve (0.50)", "Original"]),
-            ("Descarte de Objetos (Cull)", "Moderado (2.0) preserva missões; Agressivo (4.5) dá mais FPS.", "rage_small_cull", ["Agressivo (4.5 · +FPS)", "Moderado (2.0)", "Original"]),
-            ("Vegetação / Tesselação RAGE 9", "6 patches Hydra: árvores, grama, volumetria, tesselação e sombras extras.", "rage_foliage_turbo", ["Turbo (+FPS · 6 patches)", "Original"]),
-            ("Citizen FPS Pack (mods/citizen)", "VFS estilo FiveM (55 chaves visualsettings sem tocar nos .rpf).", "citizen_fps_pack", ["Ligado (+FPS · VFS sem .rpf)", "Desligado"]),
-            ("RAGE 9 CPU Cull (Ghidra)", "Desliga viewports secundários f1..f7 e limita spawns assíncronos (1/1/2).", "rage_cpu_cull", ["Desligado (Original)", "Viewports OFF (1)", "Máximo + Low Pop (2 · +FPS)"]),
-            ("Estimativa de Luz (Ambient)", "Iluminação indireta sem o ray tracing pesado do jogo.", "ambient", ["0.8", "1.0", "0.6", "0.5", "Desligada"]),
-            ("Estimativa de Reflexos", "Reflexos aproximados (pode alterar cores em alguns carros).", "ambient_specular", ["Desligado", "Ligado"]),
-            ("Limite da Névoa (Air)", "Controla a intensidade máxima da névoa atmosférica.", "ambient_air", ["1.5", "1.0", "2.0", "Sem limite"]),
-            ("Pular Passes Pesados", "Deixa fora distorção de calor, desfragmentação e RT morto (+FPS).", "leave_out_mode", ["Máximo FPS (RT morto + Calor)", "Básico (Calor + Desfrag)", "Rodar tudo (mais lento)"]),
-            ("Profundidade Antecipada", "Early Depth Test mantém descarte rápido de pixels ocultos.", "early_depth", ["Ligado", "Desligado"]),
-            ("Luz na Água", "Ligada pode deixar a água verde com blocos escuros.", "water_light", ["Desligada", "Ligada"]),
-            ("Ray Tracing (BVH Builder)", "Experimental: muito pesado e pode causar falhas visuais.", "bvh_builder", ["Desligado", "Ligado (lento)"]),
+            ("section", "ILUMINAÇÃO & PÓS-PROCESSAMENTO"),
+            ("choice", "Estimativa de Luz (Ambient)", "Iluminação indireta sem o ray tracing pesado do jogo (0.6 = Potato).", "ambient", ["0.8", "1.0", "0.6", "0.5", "Desligada"]),
+            ("choice", "Clarear Sombras (Shadow Lift)", "Levanta áreas escuras antes do composite (útil sem sombras/RT).", "shadow_lift", list(lift_lbl.values())),
+            ("toggle", "Estimativa de Reflexos (Specular)", "Reflexos aproximados (desligado evita distorção em carros).", "ambient_specular", "LIGADO", "DESLIGADO"),
+            ("choice", "Limite da Névoa (Ambient Air)", "Controla a intensidade máxima da névoa atmosférica.", "ambient_air", ["1.5", "1.0", "2.0", "Sem limite"]),
+            ("section", "PASSES DE SHADERS & DEPTH"),
+            ("choice", "Pular Passes Pesados (Leave Out)", "Pula RT morto, calor e pós-processamento pesado (Skip v3 no Potato).", "leave_out_mode", list(leave_lbl.values())),
+            ("toggle", "Profundidade Antecipada (Early Depth)", "Descarta pixels ocultos antes do pixel shader (+FPS).", "early_depth", "LIGADO", "DESLIGADO"),
+            ("toggle", "Luz na Água (Water Light)", "Ligada pode deixar a água verde com blocos escuros.", "water_light", "LIGADA", "DESLIGADA"),
+            ("toggle", "Ray Tracing (BVH Builder)", "Experimental: muito pesado na CPU/GPU.", "bvh_builder", "LIGADO", "DESLIGADO"),
+        ]
+
+        tab_screen = [
+            ("section", "JANELA, OVERLAYS & MOD MENU F4 PRO"),
+            ("toggle", "Tela Cheia Sem Borda", "Inicia o jogo direto em tela cheia sem bordas.", "fullscreen", "TELA CHEIA", "JANELA"),
+            ("toggle", "FPS no Topo da Tela", "Barra compacta de FPS nativo no topo.", "fps_line", "LIGADO", "DESLIGADO"),
+            ("toggle", "Painel Completo (F3)", "Telemetria de frametime, GPU, VRAM, CPU e RAM (F2 = Advisor).", "hud_panel", "LIGADO", "DESLIGADO"),
+            ("toggle", "Banner de Shaders (Smart)", "Aviso no topo apenas em rajadas >=8 shaders ou espera >=2s.", "shader_banner", "LIGADO", "DESLIGADO"),
+            ("choice", "Mod Menu F4 Pro (Abertura)", "Manual (pressione F4 no jogo) ou abrir automaticamente ao entrar no 3D.", "f4_modmenu_open", list(f4_lbl.values())),
+            ("section", "CONTROLES, MEMÓRIA & COMPILAÇÃO"),
+            ("toggle", "Capturar o Mouse na Janela", "Trava o cursor na janela ao jogar de mouse e teclado.", "mouse_capture", "LIGADO", "DESLIGADO"),
+            ("toggle", "Forçar Teclado Inglês (IME)", "Evita conflitos de acentuação ABNT2 no input do jogo.", "ime_english", "LIGADO", "DESLIGADO"),
+            ("choice", "Limpeza Automática de RAM", "EmptyWorkingSet sob pressão de RAM (seguro em 8 GB Potato).", "mem_interval", ["40s", "20s", "30s", "60s", "Desligada"]),
+            ("choice", "Processos no Aquecimento (Warm)", "4 para 8–24 GB RAM; 6–8 para 32 GB+ RAM.", "warm_jobs", ["2", "4", "6", "8"]),
         ]
 
         tab_engine = [
-            ("Modo HD Mecânico (150 MB/s)", "Slabs 512 KB + C-SCAN 128 + 1 I/O + Cache SSD Híbrido (evita travar em HD).", "hdd_mode", ["Automático (HD/SSD)", "Forçado ON (Slabs 512K)", "Desligado (SSD)"]),
-            ("Núcleos Rápidos (P-Cores)", "FAST_CORES=1 evita que o jogo rode nos E-cores lentos (i5/i7/i9).", "fast_cores", ["Ligado", "Desligado"]),
-            ("Ordem Otimizada (Placed)", "PLACED_ORDER=1 melhora o ordenamento de recursos na GPU.", "placed_order", ["Ligado", "Desligado"]),
-            ("Pacote Turbo v21 (CPU + Stack9)", "SWEEP/BURY/QUEUE + CARD_ALL + UAV_FOLD + WAIT_SHARE + MAP_ONCE + UNIFIED_BACK.", "send_turbo_pack", ["Ligado", "Desligado"]),
-            ("Relay (Velocidade)", "2 = máximo paralelismo de cópia/envio; 1 = mais conservador.", "relay_stage", ["2", "1", "0"]),
-            ("Passos na Placa (Card Steps)", "2 = modo rápido na GPU; 0 = fallback se houver esticamento.", "card_steps_stage", ["2", "1", "0"]),
-            ("Lote de Indiretos", "Agrupa clamps indiretos reduzindo chamadas de CPU.", "indirect_batch_stage", ["2", "1", "0"]),
-            ("Pular Cópias Grandes (WC)", "Mantém escritas grandes write-combined direto na GPU.", "wc_no_back", ["Ligado", "Desligado"]),
-            ("Views Leves (Soft Views)", "Views leves evitam travadas nos cortes de câmera.", "soft_views", ["Ligado", "Desligado"]),
-            ("Compilação D3D12 em 2º Plano", "Desligada (0) evita engasgos durante gameplay.", "d3d12_background", ["Desligada", "Ligada"]),
-            ("Constantes no Lugar", "Automático: 0 em RTX Ampere, 1 em AMD RDNA.", "port_constants_mode", ["Automático", "Ligado (1)", "Desligado (0)"]),
-            ("ReBAR RO (PCIe 4/5)", "VICTORY_RO_BAR=1 para RTX 40/50 com ReBAR; desligado em RTX 20/30.", "ro_bar_rebar", ["Desligado (RTX 20/30)", "Ligado (RTX 40/50)"]),
+            ("section", "OTIMIZAÇÕES DE CPU (ONDA 21 · DARNER / RX580 PORTS)"),
+            ("choice", "Limite de Prioridade RAGE 9", "Evita que 10 threads do jogo sufoquem a thread de submissão (Onda 21).", "title_priority_max", list(prio_lbl.values())),
+            ("choice", "Heap Hooks (Zero-Scan Descritores)", "Intercepta escritas de heap no jogo (reduz CPU de espelhamento).", "heap_hooks", list(tri_lbl.values())),
+            ("choice", "Submit Split (Submissão Paralela)", "Divide preparação/submissão D3D12 (Onda 21: prep -28%, +FPS; isola núcleo só em 8+ cores).", "submit_split", list(tri_lbl.values())),
+            ("toggle", "Núcleos Rápidos (P-Cores)", "FAST_CORES=1 evita agendar o emulador em E-cores lentos.", "fast_cores", "LIGADO", "DESLIGADO"),
+            ("toggle", "Pacote Turbo v21 (CPU + Stack9)", "SWEEP/BURY/QUEUE + CARD_ALL + UAV_FOLD + MAP_ONCE + AVX2 SIMD.", "send_turbo_pack", "LIGADO", "DESLIGADO"),
+            ("section", "ARMAZENAMENTO, SUBMISSÃO & GPU"),
+            ("choice", "Modo HD Mecânico (150 MB/s)", "Slabs 512 KB + C-SCAN 128 + Cache SSD Híbrido para HDs.", "hdd_mode", list(hdd_lbl.values())),
+            ("toggle", "Ordem Otimizada (Placed Order)", "Melhora o ordenamento de recursos na GPU.", "placed_order", "LIGADO", "DESLIGADO"),
+            ("choice", "Relay (Velocidade de Envio)", "2 = máximo paralelismo; 1 = mais conservador em TDR.", "relay_stage", ["2", "1", "0"]),
+            ("choice", "Passos na Placa (Card Steps)", "2 = modo rápido na GPU; 0 = fallback.", "card_steps_stage", ["2", "1", "0"]),
+            ("choice", "Lote de Indiretos (Indirect Batch)", "Agrupa clamps indiretos reduzindo chamadas de CPU.", "indirect_batch_stage", ["2", "1", "0"]),
+            ("toggle", "Pular Cópias Grandes (WC No-Back)", "Mantém escritas grandes write-combined direto na GPU.", "wc_no_back", "LIGADO", "DESLIGADO"),
+            ("toggle", "Views Leves (Soft Views)", "Reduz engasgos em cortes rápidos de câmera.", "soft_views", "LIGADO", "DESLIGADO"),
+            ("toggle", "Compilação D3D12 em 2º Plano", "Desligada (0) evita picos de 12 threads do driver NVIDIA.", "d3d12_background", "LIGADA", "DESLIGADA"),
+            ("choice", "Constantes no Lugar", "Automático: 0 em RTX Ampere, 1 em AMD RDNA.", "port_constants_mode", list(port_lbl.values())),
+            ("toggle", "ReBAR RO (PCIe 4/5 · RTX 40/50)", "VICTORY_RO_BAR=1 p/ RTX 40/50 com ReBAR; desligado em RTX 20/30.", "ro_bar_rebar", "LIGADO", "DESLIGADO"),
         ]
 
-        # Tab bar + pinned footer + flexible tab content host
+        # Tab bar + pinned footer + scrollable content host
         tab_bar = tk.Frame(outer, bg=C_MODAL)
         tab_bar.pack(fill="x", pady=(0, 8))
         footer = tk.Frame(outer, bg=C_MODAL)
-        footer.pack(side="bottom", fill="x", pady=(8, 0))
-        content_host = tk.Frame(outer, bg=C_MODAL)
+        footer.pack(side="bottom", fill="x", pady=(10, 0))
+        content_host = tk.Frame(outer, bg="#0B101A", highlightbackground="#23334E", highlightthickness=1)
         content_host.pack(fill="both", expand=True)
 
         tabs_meta = [
             ("image", "1. IMAGEM", tab_image),
-            ("screen", "2. TELA E CONTROLES", tab_screen),
-            ("light", "3. LUZ E EFEITOS", tab_light),
-            ("engine", "4. MOTOR", tab_engine),
+            ("rage", "2. RAGE 9 & POTATO", tab_rage),
+            ("light", "3. LUZ & EFEITOS", tab_light),
+            ("screen", "4. TELA, HUD & F4", tab_screen),
+            ("engine", "5. MOTOR & CPU", tab_engine),
         ]
         tab_buttons: Dict[str, tk.Button] = {}
         tab_frames: Dict[str, tk.Frame] = {}
-
+        tab_canvases: Dict[str, tk.Canvas] = {}
+        toggle_updaters: List[Callable[[], None]] = []
         lbl_custom_exe: Optional[tk.Label] = None
+        active_tab_ref = {"key": "image"}
 
-        for tkey, tlabel, trows in tabs_meta:
-            tf = tk.Frame(content_host, bg=C_MODAL)
-            tab_frames[tkey] = tf
-            row_pady = 1 if len(trows) >= 9 else 3
-            for title, hint, vkey, options in trows:
-                r = tk.Frame(tf, bg=C_MODAL)
-                r.pack(fill="x", pady=row_pady)
-                left = tk.Frame(r, bg=C_MODAL)
-                left.pack(side="left", fill="x", expand=True)
-                tk.Label(left, text=title, bg=C_MODAL, fg=C_TEXT, font=("Segoe UI", 9, "bold")).pack(anchor="w")
-                tk.Label(left, text=hint, bg=C_MODAL, fg=C_MUTED, font=("Segoe UI", 7)).pack(anchor="w")
-                ttk.Combobox(r, textvariable=v[vkey], values=options, state="readonly", width=29, style="Deck.TCombobox").pack(side="right", padx=(10, 0))
+        def _make_pill_toggle(parent: tk.Frame, var: tk.BooleanVar, on_txt: str, off_txt: str) -> tk.Button:
+            btn = tk.Button(
+                parent,
+                relief="flat",
+                padx=12,
+                pady=4,
+                width=14,
+                font=("Segoe UI", 8, "bold"),
+                cursor="hand2",
+                bd=0,
+            )
+
+            def sync() -> None:
+                if var.get():
+                    btn.configure(
+                        text=f"●  {on_txt}",
+                        bg="#135A46",
+                        fg="#E6FFF6",
+                        activebackground="#19735A",
+                        activeforeground="#FFFFFF",
+                    )
+                else:
+                    btn.configure(
+                        text=f"○  {off_txt}",
+                        bg="#1A2436",
+                        fg="#8FA1BC",
+                        activebackground="#24334C",
+                        activeforeground="#FFFFFF",
+                    )
+
+            def flip() -> None:
+                var.set(not var.get())
+                sync()
+
+            btn.configure(command=flip)
+            sync()
+            toggle_updaters.append(sync)
+            return btn
+
+        for tkey, _tlabel, trows in tabs_meta:
+            holder = tk.Frame(content_host, bg="#0B101A")
+            cv = tk.Canvas(holder, bg="#0B101A", highlightthickness=0, bd=0)
+            sb = ttk.Scrollbar(holder, orient="vertical", command=cv.yview, style="Deck.Vertical.TScrollbar")
+            inner = tk.Frame(cv, bg="#0B101A", padx=12, pady=10)
+            win_id = cv.create_window((0, 0), window=inner, anchor="nw")
+            cv.configure(yscrollcommand=sb.set)
+            cv.pack(side="left", fill="both", expand=True)
+            sb.pack(side="right", fill="y")
+
+            inner.bind("<Configure>", lambda _e, c=cv: c.configure(scrollregion=c.bbox("all")))
+            cv.bind("<Configure>", lambda e, c=cv, wid=win_id: c.itemconfigure(wid, width=e.width))
+
+            for spec in trows:
+                kind = spec[0]
+                if kind == "section":
+                    sec_f = tk.Frame(inner, bg="#0B101A")
+                    sec_f.pack(fill="x", pady=(8, 4))
+                    tk.Label(sec_f, text=str(spec[1]), bg="#0B101A", fg=hex_acc, font=("Segoe UI", 8, "bold")).pack(side="left")
+                    tk.Frame(sec_f, bg="#22324C", height=1).pack(side="left", fill="x", expand=True, padx=(10, 0), pady=6)
+                    continue
+
+                card = tk.Frame(inner, bg="#131B2A", highlightbackground="#22324C", highlightthickness=1, padx=12, pady=7)
+                card.pack(fill="x", pady=3)
+                left = tk.Frame(card, bg="#131B2A")
+                left.pack(side="left", fill="x", expand=True, padx=(0, 10))
+                tk.Label(left, text=str(spec[1]), bg="#131B2A", fg=C_TEXT, font=("Segoe UI", 9, "bold")).pack(anchor="w")
+                tk.Label(left, text=str(spec[2]), bg="#131B2A", fg=C_MUTED, font=("Segoe UI", 7), wraplength=440, justify="left").pack(anchor="w", pady=(1, 0))
+
+                if kind == "choice":
+                    vkey = str(spec[3])
+                    options = list(spec[4])
+                    ttk.Combobox(card, textvariable=sv[vkey], values=options, state="readonly", width=27, style="Deck.TCombobox").pack(side="right")
+                else:
+                    vkey = str(spec[3])
+                    on_txt, off_txt = str(spec[4]), str(spec[5])
+                    _make_pill_toggle(card, bv[vkey], on_txt, off_txt).pack(side="right")
 
             if tkey == "engine":
-                bf = tk.Frame(tf, bg="#131B2A", highlightbackground="#293A56", highlightthickness=1, padx=10, pady=5)
-                bf.pack(fill="x", pady=(6, 0))
+                bf = tk.Frame(inner, bg="#131B2A", highlightbackground="#293A56", highlightthickness=1, padx=12, pady=8)
+                bf.pack(fill="x", pady=(8, 4))
                 tk.Label(
                     bf,
-                    text="MOTOR CUSTOMIZADO OPCIONAL (ex: victory.exe, AconteseNvidia ou RAZDA4A_XEN — NÃO escolha game_scarlett_master.exe)",
+                    text="EXECUTÁVEL DO MOTOR CUSTOMIZADO (victory.exe / victory-rx580.exe — NÃO escolha game_scarlett_master.exe)",
                     bg="#131B2A",
-                    fg=C_MUTED,
+                    fg=C_CYAN,
                     font=("Segoe UI", 7, "bold"),
                 ).pack(anchor="w")
-                lbl_custom_exe = tk.Label(bf, text=_short_path(v["custom_exe"].get(), 62), bg="#131B2A", fg=C_TEXT, font=("Consolas", 8))
-                lbl_custom_exe.pack(side="left", pady=(2, 0))
+                lbl_custom_exe = tk.Label(bf, text=_short_path(sv["custom_exe"].get(), 64), bg="#131B2A", fg=C_TEXT, font=("Consolas", 8))
+                lbl_custom_exe.pack(side="left", pady=(4, 0))
 
                 def pick_custom_exe() -> None:
-                    p = filedialog.askopenfilename(title="Escolher motor (victory.exe / victory-rx580.exe / RAZDA4A_XEN.exe)", filetypes=[("Executável", "*.exe")], parent=win)
+                    p = filedialog.askopenfilename(title="Escolher motor (victory.exe / victory-rx580.exe)", filetypes=[("Executável", "*.exe")], parent=win)
                     if not p:
                         return
                     if Path(p).name.lower() == "game_scarlett_master.exe":
@@ -1617,24 +1810,36 @@ class VictoryEngineDeckApp:
                         self._refresh_ui()
                         messagebox.showinfo(
                             "Pasta do jogo configurada!",
-                            f"Você escolheu game_scarlett_master.exe (o executável do jogo).\n\n"
-                            f"A pasta do GTA VI foi configurada automaticamente para:\n{self.cfg.game_dir}\n\n"
+                            f"Você escolheu game_scarlett_master.exe (executável do jogo).\n\n"
+                            f"A pasta do GTA VI foi configurada para:\n{self.cfg.game_dir}\n\n"
                             "O motor continuou apontando para o emulador.",
                             parent=win,
                         )
                         return
-                    v["custom_exe"].set(p)
+                    sv["custom_exe"].set(p)
                     if lbl_custom_exe is not None:
-                        lbl_custom_exe.configure(text=_short_path(p, 62))
+                        lbl_custom_exe.configure(text=_short_path(p, 64))
 
                 tk.Button(
-                    bf, text="TROCAR MOTOR", bg="#24334C", fg=C_TEXT, relief="flat", padx=10, pady=3, font=("Segoe UI", 8, "bold"), cursor="hand2", command=pick_custom_exe
-                ).pack(side="right")
+                    bf, text="TROCAR MOTOR", bg="#24334C", fg=C_TEXT, relief="flat", padx=10, pady=4, font=("Segoe UI", 8, "bold"), cursor="hand2", command=pick_custom_exe
+                ).pack(side="right", pady=(4, 0))
+
+            tab_frames[tkey] = holder
+            tab_canvases[tkey] = cv
+
+        def _on_mousewheel(evt: tk.Event) -> None:
+            cv = tab_canvases.get(active_tab_ref["key"])
+            if cv is not None and cv.winfo_exists():
+                cv.yview_scroll(int(-1 * (evt.delta / 120)), "units")
+
+        win.bind("<MouseWheel>", _on_mousewheel)
 
         def select_tab(active_key: str) -> None:
+            active_tab_ref["key"] = active_key
             for k, f in tab_frames.items():
                 f.pack_forget()
             tab_frames[active_key].pack(fill="both", expand=True)
+            tab_canvases[active_key].yview_moveto(0.0)
             for k, b in tab_buttons.items():
                 if k == active_key:
                     b.configure(bg=hex_acc, fg="#081018")
@@ -1650,7 +1855,7 @@ class VictoryEngineDeckApp:
                 activebackground="#243552",
                 activeforeground="#FFFFFF",
                 relief="flat",
-                padx=12,
+                padx=11,
                 pady=6,
                 font=("Segoe UI", 8, "bold"),
                 cursor="hand2",
@@ -1664,59 +1869,46 @@ class VictoryEngineDeckApp:
         def restore_defaults() -> None:
             fresh = LauncherConfig(engine=eng)
             fresh.set_engine(eng)
-            v["dlss_mode"].set(fresh.dlss_mode)
-            v["dlss_preset"].set(fresh.dlss_preset)
-            v["fg_choice"].set(_fg_to_label(fresh.framegen, fresh.framegen_mult))
-            v["vram_mode"].set("Automático")
-            v["console"].set(fresh.console)
-            v["series_x_res"].set(res_lbl[fresh.series_x_res])
-            v["fps_max"].set(fps_lbl[fresh.fps_max])
-            v["texture_room_pct"].set("Automático")
-            v["fullscreen"].set("Desligada")
-            v["fps_line"].set("Ligado")
-            v["hud_panel"].set("Ligado")
-            v["shader_banner"].set("Ligado")
-            v["mouse_capture"].set("Desligado")
-            v["ime_english"].set("Desligado")
-            v["mem_interval"].set("40s")
-            v["warm_jobs"].set("4")
-            v["rage_low_shadows"].set(shadow_lbl[fresh.rage_low_shadows])
-            v["rage_low_volumetric"].set("128px Leve (+FPS)" if fresh.rage_low_volumetric else "Original")
-            v["rage_lod_combo"].set(_lod_to_label(fresh.rage_lod_scale, fresh.rage_vehicle_lod))
-            v["rage_small_cull"].set(cull_lbl[fresh.rage_small_cull])
-            v["rage_foliage_turbo"].set("Turbo (+FPS · 6 patches)" if fresh.rage_foliage_turbo else "Original")
-            v["citizen_fps_pack"].set("Ligado (+FPS · VFS sem .rpf)" if fresh.citizen_fps_pack else "Desligado")
-            v["rage_cpu_cull"].set(cpu_cull_lbl[fresh.rage_cpu_cull])
-            v["ambient"].set(fresh.ambient)
-            v["ambient_specular"].set("Desligado")
-            v["ambient_air"].set(fresh.ambient_air)
-            v["leave_out_mode"].set(leave_lbl[fresh.leave_out_mode])
-            v["early_depth"].set("Ligado")
-            v["water_light"].set("Desligada")
-            v["bvh_builder"].set("Desligado")
-            v["hdd_mode"].set(hdd_lbl[fresh.hdd_mode])
-            v["fast_cores"].set("Ligado")
-            v["placed_order"].set("Ligado")
-            v["send_turbo_pack"].set("Ligado")
-            v["relay_stage"].set("2")
-            v["card_steps_stage"].set("2")
-            v["indirect_batch_stage"].set("2")
-            v["wc_no_back"].set("Ligado")
-            v["soft_views"].set("Ligado")
-            v["d3d12_background"].set("Desligada")
-            v["port_constants_mode"].set("Automático")
-            v["ro_bar_rebar"].set("Desligado (RTX 20/30)")
-            v["amd_vram_safe"].set("Desligado (12GB+)")
-            v["rx580_fsr"].set(fresh.rx580_fsr)
-            v["rx580_output"].set(fresh.rx580_output)
-            v["rx580_mip_drop"].set(str(fresh.rx580_mip_drop))
-            v["rx580_audio_off"].set("Desligado (+FPS)")
-            v["rx580_force_fallback"].set("Forçado (Sem Mesh)")
-            v["rx580_quality_cut"].set("Ativado (+FPS / Anti-Trava)")
-            v["rx580_sun_shadow"].set("Desligadas (+FPS)")
-            v["custom_exe"].set(getattr(fresh, _active_exe_attr()))
+            sv["dlss_mode"].set(fresh.dlss_mode)
+            sv["dlss_preset"].set(fresh.dlss_preset)
+            sv["fg_choice"].set(_fg_to_label(fresh.framegen, fresh.framegen_mult))
+            sv["vram_mode"].set("Automático")
+            sv["console"].set(fresh.console)
+            sv["series_x_res"].set(res_lbl[fresh.series_x_res])
+            sv["fps_max"].set(fps_lbl[fresh.fps_max])
+            sv["texture_room_pct"].set("Automático")
+            sv["mem_interval"].set("40s")
+            sv["warm_jobs"].set("4")
+            sv["f4_modmenu_open"].set(f4_lbl[fresh.f4_modmenu_open])
+            sv["rage_low_shadows"].set(shadow_lbl[fresh.rage_low_shadows])
+            sv["rage_lod_scale"].set(lod_lbl[fresh.rage_lod_scale])
+            sv["rage_small_cull"].set(cull_lbl[fresh.rage_small_cull])
+            sv["rage_vehicle_lod"].set(veh_lbl[fresh.rage_vehicle_lod])
+            sv["rage_flat_textures"].set(flat_lbl[fresh.rage_flat_textures])
+            sv["rage_subrender_threads"].set(subr_lbl[fresh.rage_subrender_threads])
+            sv["rage_cpu_cull"].set(cpu_cull_lbl[fresh.rage_cpu_cull])
+            sv["ambient"].set(fresh.ambient)
+            sv["ambient_air"].set(fresh.ambient_air)
+            sv["shadow_lift"].set(lift_lbl[fresh.shadow_lift])
+            sv["leave_out_mode"].set(leave_lbl[fresh.leave_out_mode])
+            sv["hdd_mode"].set(hdd_lbl[fresh.hdd_mode])
+            sv["title_priority_max"].set(prio_lbl[fresh.title_priority_max])
+            sv["heap_hooks"].set(tri_lbl[fresh.heap_hooks])
+            sv["submit_split"].set(tri_lbl[fresh.submit_split])
+            sv["relay_stage"].set(fresh.relay_stage)
+            sv["card_steps_stage"].set(fresh.card_steps_stage)
+            sv["indirect_batch_stage"].set(fresh.indirect_batch_stage)
+            sv["port_constants_mode"].set("Automático")
+            sv["rx580_fsr"].set(fresh.rx580_fsr)
+            sv["rx580_output"].set(fresh.rx580_output)
+            sv["rx580_mip_drop"].set(str(fresh.rx580_mip_drop))
+            sv["custom_exe"].set(getattr(fresh, _active_exe_attr()))
+            for k in bv:
+                bv[k].set(bool(getattr(fresh, k)))
+            for fn in toggle_updaters:
+                fn()
             if lbl_custom_exe is not None:
-                lbl_custom_exe.configure(text=_short_path(v["custom_exe"].get(), 62))
+                lbl_custom_exe.configure(text=_short_path(sv["custom_exe"].get(), 64))
 
         def do_clear_cache() -> None:
             if not messagebox.askyesno("Limpar Cache", f"Limpar shaders/pipelines de [{meta['name']}]? Seus saves ficam intactos.", parent=win):
@@ -1730,20 +1922,12 @@ class VictoryEngineDeckApp:
                 messagebox.showerror("Erro", str(exc), parent=win)
 
         def save_and_close() -> None:
-            vram_rev = {val: k for k, val in vram_lbl.items()}
-            res_rev = {val: k for k, val in res_lbl.items()}
-            fps_rev = {val: k for k, val in fps_lbl.items()}
-            tex_rev = {val: k for k, val in tex_room_lbl.items()}
-            leave_rev = {val: k for k, val in leave_lbl.items()}
-            port_rev = {val: k for k, val in port_lbl.items()}
-            shadow_rev = {val: k for k, val in shadow_lbl.items()}
-            cull_rev = {val: k for k, val in cull_lbl.items()}
-            cpu_cull_rev = {val: k for k, val in cpu_cull_lbl.items()}
-            hdd_rev = {val: k for k, val in hdd_lbl.items()}
+            def _rev(d: Dict[str, str], val: str, default: str) -> str:
+                return {label: key for key, label in d.items()}.get(val, default)
 
-            self.cfg.dlss_mode = v["dlss_mode"].get()
-            self.cfg.dlss_preset = v["dlss_preset"].get()
-            fg_str = v["fg_choice"].get()
+            self.cfg.dlss_mode = sv["dlss_mode"].get()
+            self.cfg.dlss_preset = sv["dlss_preset"].get()
+            fg_str = sv["fg_choice"].get()
             if fg_str.startswith("FSR"):
                 self.cfg.framegen = "fsr"
                 self.cfg.framegen_mult = 2
@@ -1756,79 +1940,52 @@ class VictoryEngineDeckApp:
             else:
                 self.cfg.framegen = "off"
 
-            self.cfg.vram_mode = vram_rev.get(v["vram_mode"].get(), "auto")
-            self.cfg.console = v["console"].get()
-            self.cfg.series_x_res = res_rev.get(v["series_x_res"].get(), "1440")
-            self.cfg.fps_max = fps_rev.get(v["fps_max"].get(), "60")
-            self.cfg.texture_room_pct = tex_rev.get(v["texture_room_pct"].get(), "auto")
+            self.cfg.vram_mode = _rev(vram_lbl, sv["vram_mode"].get(), "auto")
+            self.cfg.console = sv["console"].get()
+            self.cfg.series_x_res = _rev(res_lbl, sv["series_x_res"].get(), "1440")
+            self.cfg.fps_max = _rev(fps_lbl, sv["fps_max"].get(), "60")
+            self.cfg.texture_room_pct = _rev(tex_room_lbl, sv["texture_room_pct"].get(), "auto")
+            self.cfg.f4_modmenu_open = _rev(f4_lbl, sv["f4_modmenu_open"].get(), "off")
 
-            self.cfg.fullscreen = v["fullscreen"].get() == "Ligada"
-            self.cfg.fps_line = v["fps_line"].get() == "Ligado"
-            self.cfg.hud_panel = v["hud_panel"].get() == "Ligado"
-            self.cfg.shader_banner = v["shader_banner"].get() == "Ligado"
-            self.cfg.mouse_capture = v["mouse_capture"].get() == "Ligado"
-            self.cfg.ime_english = v["ime_english"].get() == "Ligado"
+            self.cfg.rage_low_shadows = _rev(shadow_lbl, sv["rage_low_shadows"].get(), "2")
+            self.cfg.rage_lod_scale = _rev(lod_lbl, sv["rage_lod_scale"].get(), "0.25")
+            self.cfg.rage_small_cull = _rev(cull_lbl, sv["rage_small_cull"].get(), "2.0")
+            self.cfg.rage_vehicle_lod = _rev(veh_lbl, sv["rage_vehicle_lod"].get(), "2.0")
+            self.cfg.rage_flat_textures = _rev(flat_lbl, sv["rage_flat_textures"].get(), "auto")
+            self.cfg.rage_subrender_threads = _rev(subr_lbl, sv["rage_subrender_threads"].get(), "auto")
+            self.cfg.rage_cpu_cull = _rev(cpu_cull_lbl, sv["rage_cpu_cull"].get(), "off")
 
-            self.cfg.rage_low_shadows = shadow_rev.get(v["rage_low_shadows"].get(), "2")
-            self.cfg.rage_low_volumetric = v["rage_low_volumetric"].get().startswith("128px")
-            lod_choice = v["rage_lod_combo"].get()
-            if lod_choice.startswith("Turbo"):
-                self.cfg.rage_lod_scale = "0.25"
-                self.cfg.rage_vehicle_lod = "2.0"
-            elif lod_choice.startswith("Equilibrado"):
-                self.cfg.rage_lod_scale = "0.35"
-                self.cfg.rage_vehicle_lod = "1.0"
-            elif lod_choice.startswith("Leve"):
-                self.cfg.rage_lod_scale = "0.5"
-                self.cfg.rage_vehicle_lod = "1.0"
-            else:
-                self.cfg.rage_lod_scale = "off"
-                self.cfg.rage_vehicle_lod = "off"
-            self.cfg.rage_small_cull = cull_rev.get(v["rage_small_cull"].get(), "2.0")
-            self.cfg.rage_foliage_turbo = v["rage_foliage_turbo"].get().startswith("Turbo")
-            self.cfg.citizen_fps_pack = v["citizen_fps_pack"].get().startswith("Ligado")
-            self.cfg.rage_cpu_cull = cpu_cull_rev.get(v["rage_cpu_cull"].get(), "off")
-
-            amb_val = v["ambient"].get()
+            amb_val = sv["ambient"].get()
             self.cfg.ambient = "off" if amb_val == "Desligada" else amb_val
-            self.cfg.ambient_specular = v["ambient_specular"].get() == "Ligado"
-            air_val = v["ambient_air"].get()
+            air_val = sv["ambient_air"].get()
             self.cfg.ambient_air = "off" if air_val == "Sem limite" else air_val
-            self.cfg.leave_out_mode = leave_rev.get(v["leave_out_mode"].get(), "perf")
-            self.cfg.early_depth = v["early_depth"].get() == "Ligado"
-            self.cfg.water_light = v["water_light"].get() == "Ligada"
-            self.cfg.bvh_builder = v["bvh_builder"].get().startswith("Ligado")
+            self.cfg.shadow_lift = _rev(lift_lbl, sv["shadow_lift"].get(), "0")
+            self.cfg.leave_out_mode = _rev(leave_lbl, sv["leave_out_mode"].get(), "perf")
 
-            self.cfg.hdd_mode = hdd_rev.get(v["hdd_mode"].get(), "auto")
-            self.cfg.fast_cores = v["fast_cores"].get() == "Ligado"
-            self.cfg.placed_order = v["placed_order"].get() == "Ligado"
-            self.cfg.send_turbo_pack = v["send_turbo_pack"].get() == "Ligado"
-            self.cfg.relay_stage = v["relay_stage"].get()
-            self.cfg.card_steps_stage = v["card_steps_stage"].get()
-            self.cfg.indirect_batch_stage = v["indirect_batch_stage"].get()
-            self.cfg.wc_no_back = v["wc_no_back"].get() == "Ligado"
-            self.cfg.soft_views = v["soft_views"].get() == "Ligado"
-            self.cfg.d3d12_background = v["d3d12_background"].get() == "Ligada"
-            self.cfg.port_constants_mode = port_rev.get(v["port_constants_mode"].get(), "auto")
-            self.cfg.ro_bar_rebar = v["ro_bar_rebar"].get().startswith("Ligado")
+            self.cfg.hdd_mode = _rev(hdd_lbl, sv["hdd_mode"].get(), "auto")
+            self.cfg.title_priority_max = _rev(prio_lbl, sv["title_priority_max"].get(), "0")
+            self.cfg.heap_hooks = _rev(tri_lbl, sv["heap_hooks"].get(), "auto")
+            self.cfg.submit_split = _rev(tri_lbl, sv["submit_split"].get(), "auto")
+            self.cfg.relay_stage = sv["relay_stage"].get()
+            self.cfg.card_steps_stage = sv["card_steps_stage"].get()
+            self.cfg.indirect_batch_stage = sv["indirect_batch_stage"].get()
+            self.cfg.port_constants_mode = _rev(port_lbl, sv["port_constants_mode"].get(), "auto")
 
-            self.cfg.amd_vram_safe = v["amd_vram_safe"].get().startswith("Ligado")
-            self.cfg.rx580_fsr = v["rx580_fsr"].get()
-            self.cfg.rx580_output = v["rx580_output"].get()
-            self.cfg.rx580_mip_drop = int(v["rx580_mip_drop"].get())
-            self.cfg.rx580_audio_off = v["rx580_audio_off"].get().startswith("Desligado")
-            self.cfg.rx580_force_fallback = v["rx580_force_fallback"].get().startswith("Forçado")
-            self.cfg.rx580_quality_cut = v["rx580_quality_cut"].get().startswith("Ativado")
-            self.cfg.rx580_sun_shadow = v["rx580_sun_shadow"].get() == "Ligadas"
-            setattr(self.cfg, _active_exe_attr(), v["custom_exe"].get())
+            self.cfg.rx580_fsr = sv["rx580_fsr"].get()
+            self.cfg.rx580_output = sv["rx580_output"].get()
+            self.cfg.rx580_mip_drop = int(sv["rx580_mip_drop"].get())
+            setattr(self.cfg, _active_exe_attr(), sv["custom_exe"].get())
 
-            mi = v["mem_interval"].get()
+            for k, bvar in bv.items():
+                setattr(self.cfg, k, bool(bvar.get()))
+
+            mi = sv["mem_interval"].get()
             if mi == "Desligada":
                 self.cfg.mem_clean_enabled = False
             else:
                 self.cfg.mem_clean_enabled = True
                 self.cfg.mem_clean_interval_s = int(mi.rstrip("s"))
-            self.cfg.warm_jobs = int(v["warm_jobs"].get())
+            self.cfg.warm_jobs = int(sv["warm_jobs"].get())
             self.cfg.save()
             self._log(f"Configurações [{meta['name']}] salvas.")
             self._refresh_ui()
@@ -2320,16 +2477,22 @@ def main() -> None:
 
         def step1() -> None:
             app._select_engine("nvidia")
+            app._select_preset_index(3)  # Show Potato highlight in 2x2 grid
             root.after(200, step2)
 
         def step2() -> None:
+            _capture_window_png(root, out_dir / "deck-nvidia-potato.png")
+            app._select_preset_index(0)
+            root.after(200, step2b)
+
+        def step2b() -> None:
             _capture_window_png(root, out_dir / "deck-nvidia.png")
             app._select_engine("amd_rx580")
             root.after(200, step3)
 
         def step3() -> None:
             _capture_window_png(root, out_dir / "deck-rx580.png")
-            app.open_settings()
+            app.open_settings(initial_tab="image")
             root.after(250, step4)
 
         def step4() -> None:
@@ -2337,27 +2500,28 @@ def main() -> None:
                 _capture_window_png(app.settings_win, out_dir / "deck-config-rx580.png")
                 app.settings_win.destroy()
             app._select_engine("nvidia")
-            app.open_settings(initial_tab="engine")
+            app._select_preset_index(3)
+            app.open_settings(initial_tab="rage")
             root.after(250, step4b)
 
         def step4b() -> None:
             if app.settings_win is not None:
-                _capture_window_png(app.settings_win, out_dir / "deck-config-motor.png")
+                _capture_window_png(app.settings_win, out_dir / "deck-config-rage.png")
                 app.settings_win.destroy()
-            app.open_settings(initial_tab="light")
+            app.open_settings(initial_tab="engine")
             root.after(250, step4c)
 
         def step4c() -> None:
             if app.settings_win is not None:
-                _capture_window_png(app.settings_win, out_dir / "deck-config-luz.png")
+                _capture_window_png(app.settings_win, out_dir / "deck-config-motor.png")
                 app.settings_win.destroy()
-            app.open_updates()
-            root.after(250, step5)
+            app.open_settings(initial_tab="screen")
+            root.after(250, step4d)
 
-        def step5() -> None:
-            if app.updates_win is not None:
-                _capture_window_png(app.updates_win, out_dir / "deck-updates.png")
-                app.updates_win.destroy()
+        def step4d() -> None:
+            if app.settings_win is not None:
+                _capture_window_png(app.settings_win, out_dir / "deck-config-tela.png")
+                app.settings_win.destroy()
             app.open_dependencies()
             root.after(250, step6)
 

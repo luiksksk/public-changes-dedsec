@@ -529,9 +529,10 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_PRELUDE_AHEAD", "1"),
             ("VICTORY_THREADS_BY_CORES", "1"),
             ("VICTORY_SUBMIT_CORE_ALONE", "0"),
-            ("VICTORY_SUBMIT_SPLIT", "0"),
+            ("VICTORY_SUBMIT_SPLIT", "1"),
             ("VICTORY_LAND_THREADS", "2"),
             ("VICTORY_TEXTURE_ROOM_PERCENT", "70"),
+            ("VICTORY_UPLOAD_POOL_MB", "48"),
             ("VICTORY_PIPELINE_WORKERS", "1"),
             ("VICTORY_TRANSLATE_JOBS", "1"),
             ("VICTORY_DSTORAGE_WORKERS", "2"),
@@ -547,11 +548,18 @@ class EngineDeckTests(unittest.TestCase):
             ("VICTORY_PIPELINE_BOOST", "0"),
             ("VICTORY_GAMEPLAY_ZERO_WAIT", "1"),
             ("VICTORY_SCREEN_WAIT_ONCE", "1"),
+            ("VICTORY_SCREEN_EARLY", "0"),
+            ("VICTORY_SKIP_BINK", "1"),
             ("VICTORY_LAND_OFFLOAD", "1"),
-            ("VICTORY_SYNC_PAGES", "32"),
+            ("VICTORY_HEAP_HOOKS", "1"),
+            ("VICTORY_ASK_EARLY", "2"),
+            ("VICTORY_ASK_FIRST", "0"),
+            ("VICTORY_ASK_JOIN_COST", "0"),
+            ("VICTORY_TITLE_PRIORITY_MAX", "0"),
             ("VICTORY_WINDOW_MAX", "1280x720"),
         ):
             self.assertEqual(nv_env.get(k), expected, f"NVIDIA Potato {k} mismatch")
+        self.assertNotIn("VICTORY_SYNC_PAGES", nv_env)
         self.assertTrue(
             nv_env.get("VICTORY_XMEM_PAGE_FILES", "") == "1"
             or nv_env.get("VICTORY_XMEM_PAGE_FILES", "").endswith("xmem-pages"),
@@ -608,8 +616,11 @@ class EngineDeckTests(unittest.TestCase):
             "VICTORY_RESIDENCY_HIGH",
         ):
             self.assertEqual(rdna_env[ck], "1", f"{ck} must be enabled in Potato CPU Turbo mode")
-        self.assertEqual(rdna_env["VICTORY_SUBMIT_SPLIT"], "0")
+        self.assertEqual(rdna_env["VICTORY_SUBMIT_SPLIT"], "1")
         self.assertEqual(rdna_env["VICTORY_SUBMIT_CORE_ALONE"], "0")
+        self.assertEqual(rdna_env["VICTORY_HEAP_HOOKS"], "1")
+        self.assertEqual(rdna_env["VICTORY_ASK_EARLY"], "2")
+        self.assertEqual(rdna_env["VICTORY_ASK_FIRST"], "0")
         self.assertEqual(rdna_env["VICTORY_PROCESS_MEMORY"], "0")
         self.assertEqual(rdna_env["VICTORY_THIN_THREADS"], "3")
         self.assertEqual(rdna_env["VICTORY_WIDE_THREADS"], "2")
@@ -836,6 +847,53 @@ class EngineDeckTests(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_onda21_v26_controls_and_potato_customization(self) -> None:
+        cfg = LauncherConfig(engine="nvidia")
+        cfg.apply_preset("potato")
+        # User customizes Potato LOD, Small Cull, Zero Spawn, Flat Textures, Priority Cap, Heap Hooks & F4 auto-open
+        cfg.rage_lod_scale = "0.06"
+        cfg.rage_small_cull = "96.0"
+        cfg.rage_vehicle_lod = "4.0"
+        cfg.rage_cpu_cull = "3"
+        cfg.rage_flat_textures = "on"
+        cfg.rage_subrender_threads = "4"
+        cfg.shadow_lift = "0.09"
+        cfg.f4_modmenu_open = "3d"
+        cfg.title_priority_max = "0"
+        cfg.heap_hooks = "on"
+        cfg.submit_split = "on"
+        env = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_cpu_threads=12, detected_ram_gib=8.0)
+        self.assertEqual(env["VICTORY_LOD_SCALE"], "0.06")
+        self.assertEqual(env["VICTORY_SMALL_CULL"], "96.0")
+        self.assertEqual(env["VICTORY_VEHICLE_LOD_BIAS"], "4.0")
+        self.assertEqual(env["VICTORY_RAGE_CPU_CULL"], "3")
+        self.assertEqual(env["VICTORY_FLAT_WORLD_TEXTURES"], "1")
+        self.assertEqual(env["VICTORY_RAGE_SUBRENDER_THREADS"], "4")
+        self.assertEqual(env["VICTORY_SHADOW_LIFT"], "0.09")
+        self.assertEqual(env["VICTORY_MODMENU_OPEN"], "3d")
+        self.assertEqual(env["VICTORY_TITLE_PRIORITY_MAX"], "0")
+        self.assertEqual(env["VICTORY_HEAP_HOOKS"], "1")
+        self.assertEqual(env["VICTORY_SUBMIT_SPLIT"], "1")
+        # Guard against Prison 0x20030000000 GPU page fault (bisect exp67a..d): ASK_FIRST must stay 0, ASK_EARLY=2!
+        self.assertEqual(env["VICTORY_ASK_EARLY"], "2")
+        self.assertEqual(env["VICTORY_ASK_FIRST"], "0")
+        self.assertEqual(env["VICTORY_ASK_JOIN_COST"], "0")
+        # On 6-core (12 threads), SUBMIT_CORE_ALONE stays 0 to prevent core starvation; 16+ threads unlocks it!
+        self.assertEqual(env["VICTORY_SUBMIT_CORE_ALONE"], "0")
+        env_16t = build_victory_env(cfg, base_env={}, detected_vram_gib=12.0, detected_cpu_threads=16, detected_ram_gib=16.0)
+        self.assertEqual(env_16t["VICTORY_SUBMIT_CORE_ALONE"], "1")
+
+        # Save/load roundtrip preserves all new v2.6 fields and sanitizes invalid values
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "v26.json"
+            cfg.save(p)
+            loaded = LauncherConfig.load(p)
+            self.assertEqual(loaded.rage_lod_scale, "0.06")
+            self.assertEqual(loaded.rage_cpu_cull, "3")
+            self.assertEqual(loaded.heap_hooks, "on")
+            self.assertEqual(loaded.submit_split, "on")
+            self.assertEqual(loaded.f4_modmenu_open, "3d")
 
 
 if __name__ == "__main__":
