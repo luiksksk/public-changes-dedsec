@@ -32,6 +32,7 @@ from updater import (
 )
 from core import (
     APP_ROOT,
+    BONITO_PRESETS,
     CONFIG_PATH,
     DEFAULT_CITIZEN_DIR,
     ENGINE_META,
@@ -603,17 +604,18 @@ class VictoryEngineDeckApp:
                     left_bar=None,
                 )
 
-        # Update 4 preset tabs for active engine (including dedicated Modo Potato)
+        # Update 4 preset tabs for active engine (including BONITO 20+ FPS & Modo Potato)
         presets = ENGINE_PRESETS[eng]
         for idx, (pkey, pdata) in enumerate(presets.items()):
             btn = self.preset_buttons[idx]
             is_potato_btn = pkey in POTATO_PRESETS
-            card_acc = (245, 158, 11) if is_potato_btn else acc
+            is_bonito_btn = pkey in BONITO_PRESETS
+            card_acc = (245, 158, 11) if is_potato_btn else ((56, 224, 184) if is_bonito_btn else acc)
             if self.cfg.preset == pkey:
                 btn.set_style(
                     str(pdata["label"]),
-                    (48, 34, 18) if is_potato_btn else (22, 36, 54),
-                    (66, 46, 22) if is_potato_btn else (30, 50, 74),
+                    (48, 34, 18) if is_potato_btn else ((16, 48, 48) if is_bonito_btn else (22, 36, 54)),
+                    (66, 46, 22) if is_potato_btn else ((22, 66, 68) if is_bonito_btn else (30, 50, 74)),
                     subtitle=str(pdata["subtitle"]),
                     outline=(*card_acc, 245),
                     text_color=(255, 255, 255),
@@ -623,12 +625,12 @@ class VictoryEngineDeckApp:
             else:
                 btn.set_style(
                     str(pdata["label"]),
-                    (24, 21, 16) if is_potato_btn else (18, 24, 36),
-                    (24, 21, 16) if is_potato_btn else (18, 24, 36),
+                    (24, 21, 16) if is_potato_btn else ((14, 28, 34) if is_bonito_btn else (18, 24, 36)),
+                    (24, 21, 16) if is_potato_btn else ((14, 28, 34) if is_bonito_btn else (18, 24, 36)),
                     subtitle=str(pdata["subtitle"]),
-                    outline=(140, 96, 30, 195) if is_potato_btn else (42, 56, 80, 195),
-                    text_color=(245, 210, 150) if is_potato_btn else (196, 208, 226),
-                    sub_color=(180, 140, 82) if is_potato_btn else (126, 140, 164),
+                    outline=(140, 96, 30, 195) if is_potato_btn else ((40, 130, 118, 195) if is_bonito_btn else (42, 56, 80, 195)),
+                    text_color=(245, 210, 150) if is_potato_btn else ((196, 244, 232) if is_bonito_btn else (196, 208, 226)),
+                    sub_color=(180, 140, 82) if is_potato_btn else ((110, 196, 178) if is_bonito_btn else (126, 140, 164)),
                     left_bar=None,
                 )
 
@@ -641,7 +643,11 @@ class VictoryEngineDeckApp:
                 cit = " · Citizen" if self.cfg.citizen_fps_pack else ""
                 cull = f" · Cull {self.cfg.rage_cpu_cull}" if self.cfg.rage_cpu_cull in ("1", "2", "3") else ""
                 shd = " · Sem Sombra" if self.cfg.rage_no_shadows else ""
-                summary = f"POTATO v22{shd}{cit}{cull} · LOD {self.cfg.rage_lod_scale}"
+                summary = f"POTATO v22{shd}{cit}{cull} · PORT1 · LOD {self.cfg.rage_lod_scale}"
+        elif self.cfg.is_bonito_preset():
+            dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
+            ups = f"DLSS {dlss_short} {self.cfg.dlss_preset.upper()}" if eng == "nvidia" else "Wave64 Nativo"
+            summary = f"BONITO 20+ · 1080p · Tex 256px · {ups} · PORT1 · LOD {self.cfg.rage_lod_scale}"
         elif eng == "nvidia":
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
             if self.cfg.framegen == "dlss":
@@ -672,16 +678,12 @@ class VictoryEngineDeckApp:
         if eng == "amd_rx580":
             self.canvas.itemconfigure(self.txt_cpu_boosts, text="RX 580: AllocatorPool · Skip WC · F8 Menu", fill=hex_col)
         else:
-            boosts = ["AVX2 SIMD"]
-            if self.cfg.title_priority_max in ("0", "1"):
-                boosts.append("Priority Cap")
-            if self.cfg.heap_hooks == "on":
-                boosts.append("HeapHooks")
-            if self.cfg.submit_split == "on":
+            boosts = ["PORT1" if self.cfg.port_constants_mode != "off" else "PORT0", "AVX2"]
+            if self.cfg.submit_split != "off":
                 boosts.append("SplitSubmit")
-            if self.cfg.is_potato_preset():
-                boosts.append("Zero-Wait")
-            self.canvas.itemconfigure(self.txt_cpu_boosts, text="CPU Onda 21: " + " · ".join(boosts[:3]), fill=hex_col)
+            if self.cfg.heap_hooks != "off":
+                boosts.append("HeapHooks")
+            self.canvas.itemconfigure(self.txt_cpu_boosts, text="CPU Onda 22: " + " · ".join(boosts[:4]), fill=hex_col)
 
         # Storage detection (SSD/NVMe vs Mechanical HDD -> Modo HD Turbo badge)
         storage_plan = resolve_storage_plan(self.cfg)
@@ -897,7 +899,7 @@ class VictoryEngineDeckApp:
 
         if self.cfg.mem_clean_enabled:
             if game_running:
-                is_potato = self.cfg.is_potato_preset()
+                is_potato = self.cfg.is_potato_preset() or self.cfg.is_bonito_preset()
                 ram_under_pressure = should_auto_trim_ram(pct, total_g, free_g, is_potato=is_potato)
                 if ram_under_pressure:
                     self.canvas.itemconfigure(self.txt_mem_status, text=f"Ativa ({interval}s) · Próxima limpeza em {remaining}s")
@@ -1457,6 +1459,7 @@ class VictoryEngineDeckApp:
             "0.01": "0.01 · 60m (Ultra Potato)",
             "0.035": "0.035 · 83m (Potato Pro)",
             "0.06": "0.06 · 107m (Estrada)",
+            "0.09": "0.09 · 135m (Bonito 20+)",
             "0.15": "0.15 · 193m (Médio-Curto)",
             "0.25": "0.25 · 288m (Turbo)",
             "0.35": "0.35 · 383m (Equilibrado)",
@@ -1466,6 +1469,7 @@ class VictoryEngineDeckApp:
         cull_lbl = {
             "96.0": "96.0 (Ultra Driving)",
             "48.0": "48.0 (Potato Pro)",
+            "24.0": "24.0 (Bonito 20+)",
             "16.0": "16.0 (Alto)",
             "4.5": "4.5 (Agressivo)",
             "2.0": "2.0 (Moderado)",
@@ -1474,6 +1478,7 @@ class VictoryEngineDeckApp:
         }
         veh_lbl = {
             "8.0": "8.0 (Low-Poly Máx FPS)",
+            "5.0": "5.0 (Bonito 20+)",
             "4.0": "4.0 (Alto)",
             "2.0": "2.0 (Turbo)",
             "1.0": "1.0 (Leve)",
@@ -1576,7 +1581,6 @@ class VictoryEngineDeckApp:
             "wc_no_back": tk.BooleanVar(value=self.cfg.wc_no_back),
             "soft_views": tk.BooleanVar(value=self.cfg.soft_views),
             "d3d12_background": tk.BooleanVar(value=self.cfg.d3d12_background),
-            "ro_bar_rebar": tk.BooleanVar(value=self.cfg.ro_bar_rebar),
             "amd_vram_safe": tk.BooleanVar(value=self.cfg.amd_vram_safe),
             "rx580_audio_off": tk.BooleanVar(value=self.cfg.rx580_audio_off),
             "rx580_force_fallback": tk.BooleanVar(value=self.cfg.rx580_force_fallback),
@@ -1593,7 +1597,7 @@ class VictoryEngineDeckApp:
                 ("section", "UPSCALING & QUADROS (NVIDIA RTX)"),
                 ("choice", "DLSS (Upscaling)", "UltraPerformance ou Performance + Preset K garantem melhor fluidez.", "dlss_mode", ["performance", "ultraperformance", "balanced", "quality", "dlaa", "off"]),
                 ("choice", "Modelo DLSS", "K = Transformer v1 (nítido e leve em RTX 20/30/40/50).", "dlss_preset", ["k", "j", "m", "l", "e", "auto"]),
-                ("choice", "Geração de Quadros", "FSR 3 (2x) em RTX 20/30; DLSS 2x (RTX 40) até 6x (RTX 50).", "fg_choice", ["Desligada", "FSR 3 (2x)", "DLSS 2x", "DLSS 3x", "DLSS 4x", "DLSS 5x", "DLSS 6x"]),
+                ("choice", "Geração de Quadros", "FSR 3 (2x) usa ~0.3-0.6 núcleo em CPU 6-core (Desligada = maior FPS nativo). DLSS FG em RTX 40/50.", "fg_choice", ["Desligada", "FSR 3 (2x)", "DLSS 2x", "DLSS 3x", "DLSS 4x", "DLSS 5x", "DLSS 6x"]),
                 ("choice", "Limite de FPS", "Sem limite libera FPS máximo; 30/60 reduz calor e uso de CPU.", "fps_max", ["Sem limite", "120 FPS", "60 FPS", "30 FPS"]),
                 ("section", "ORÇAMENTO DE VRAM & CONSOLE"),
                 ("choice", "Orçamento de VRAM", "Auto aplica 6 GB Seguro na RTX 2060 e 12 GB+ na RTX 3060/5070.", "vram_mode", list(vram_lbl.values())),
@@ -1642,7 +1646,7 @@ class VictoryEngineDeckApp:
 
         tab_light = [
             ("section", "ILUMINAÇÃO & PÓS-PROCESSAMENTO"),
-            ("choice", "Estimativa de Luz (Ambient)", "Iluminação indireta sem o ray tracing pesado do jogo (0.6 = Potato).", "ambient", ["0.8", "1.0", "0.6", "0.5", "Desligada"]),
+            ("choice", "Estimativa de Luz (Ambient)", "Iluminação indireta sem o ray tracing pesado do jogo (0.75 = Bonito, 0.6 = Potato).", "ambient", ["0.8", "0.75", "1.0", "0.6", "0.5", "Desligada"]),
             ("choice", "Clarear Sombras (Shadow Lift)", "Levanta áreas escuras antes do composite (útil sem sombras/RT).", "shadow_lift", list(lift_lbl.values())),
             ("toggle", "Estimativa de Reflexos (Specular)", "Reflexos aproximados (desligado evita distorção em carros).", "ambient_specular", "LIGADO", "DESLIGADO"),
             ("choice", "Limite da Névoa (Ambient Air)", "Controla a intensidade máxima da névoa atmosférica.", "ambient_air", ["1.5", "1.0", "2.0", "Sem limite"]),
@@ -1668,12 +1672,13 @@ class VictoryEngineDeckApp:
         ]
 
         tab_engine = [
-            ("section", "OTIMIZAÇÕES DE CPU (ONDA 21 · DARNER / RX580 PORTS)"),
+            ("section", "OTIMIZAÇÕES DE CPU (ONDA 22 · PORT1 · DARNER / RX580)"),
+            ("choice", "Constantes no Lugar (PORT1)", "Automático: 1 em NVIDIA RTX e AMD RDNA (185 MiB in-place, -65% PCIe, SUB -6 ms).", "port_constants_mode", list(port_lbl.values())),
             ("choice", "Limite de Prioridade RAGE 9", "Evita que 10 threads do jogo sufoquem a thread de submissão (Onda 21).", "title_priority_max", list(prio_lbl.values())),
             ("choice", "Heap Hooks (Zero-Scan Descritores)", "Intercepta escritas de heap no jogo (reduz CPU de espelhamento).", "heap_hooks", list(tri_lbl.values())),
-            ("choice", "Submit Split (Submissão Paralela)", "Divide preparação/submissão D3D12 (Onda 21: prep -28%, +FPS; isola núcleo só em 8+ cores).", "submit_split", list(tri_lbl.values())),
+            ("choice", "Submit Split (Submissão Paralela)", "Divide preparação/submissão D3D12 (prep -28%, +FPS; isola núcleo só em 8+ cores).", "submit_split", list(tri_lbl.values())),
             ("toggle", "Núcleos Rápidos (P-Cores)", "FAST_CORES=1 evita agendar o emulador em E-cores lentos.", "fast_cores", "LIGADO", "DESLIGADO"),
-            ("toggle", "Pacote Turbo v21 (CPU + Stack9)", "SWEEP/BURY/QUEUE + CARD_ALL + UAV_FOLD + MAP_ONCE + AVX2 SIMD.", "send_turbo_pack", "LIGADO", "DESLIGADO"),
+            ("toggle", "Pacote Turbo v22 (CPU + Stack9)", "SWEEP/BURY/QUEUE + CARD_ALL + UAV_FOLD + MAP_ONCE + AVX2 SIMD.", "send_turbo_pack", "LIGADO", "DESLIGADO"),
             ("section", "ARMAZENAMENTO, SUBMISSÃO & GPU"),
             ("choice", "Modo HD Mecânico (150 MB/s)", "Slabs 512 KB + C-SCAN 128 + Cache SSD Híbrido para HDs.", "hdd_mode", list(hdd_lbl.values())),
             ("toggle", "Ordem Otimizada (Placed Order)", "Melhora o ordenamento de recursos na GPU.", "placed_order", "LIGADO", "DESLIGADO"),
@@ -1683,8 +1688,6 @@ class VictoryEngineDeckApp:
             ("toggle", "Pular Cópias Grandes (WC No-Back)", "Mantém escritas grandes write-combined direto na GPU.", "wc_no_back", "LIGADO", "DESLIGADO"),
             ("toggle", "Views Leves (Soft Views)", "Reduz engasgos em cortes rápidos de câmera.", "soft_views", "LIGADO", "DESLIGADO"),
             ("toggle", "Compilação D3D12 em 2º Plano", "Desligada (0) evita picos de 12 threads do driver NVIDIA.", "d3d12_background", "LIGADA", "DESLIGADA"),
-            ("choice", "Constantes no Lugar", "Automático: 0 em RTX Ampere, 1 em AMD RDNA.", "port_constants_mode", list(port_lbl.values())),
-            ("toggle", "ReBAR RO (PCIe 4/5 · RTX 40/50)", "VICTORY_RO_BAR=1 p/ RTX 40/50 com ReBAR; desligado em RTX 20/30.", "ro_bar_rebar", "LIGADO", "DESLIGADO"),
         ]
 
         # Tab bar + pinned footer + scrollable content host

@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from core import (
+    BONITO_PRESETS,
+    DEFAULT_BONITO_SKIP_FILE,
     DEFAULT_CACHE_DIR,
     DEFAULT_CITIZEN_DIR,
     DEFAULT_POTATO_EXE,
@@ -75,16 +77,17 @@ class EngineDeckTests(unittest.TestCase):
         self.assertNotIn("VICTORY_OLD", nv_env)
         self.assertEqual(nv_env["VICTORY_DLSS"], "1")
         self.assertEqual(nv_env["VICTORY_DLSS_PRESET"], "k")
-        self.assertEqual(nv_env["VICTORY_PORT_CONSTANTS"], "0")
+        self.assertEqual(nv_env["VICTORY_PORT_CONSTANTS"], "1")
+        self.assertNotIn("VICTORY_RO_BAR", nv_env)
         self.assertEqual(nv_env["VICTORY_WS_TRIM_COOLDOWN_S"], "40")
         self.assertEqual(build_command(nv, "shaders")[1], "shaders")
         self.assertEqual(build_command(nv, "warm")[1], "warm")
         self.assertEqual(build_command(nv, "preload")[1], "preload")
 
-        # 2. AMD RDNA2+
+        # 2. AMD RDNA2+ (16 GB RAM: default preset rdna_bonito keeps 40s cooldown + PORT_CONSTANTS=1 + DLSS=0)
         rdna = LauncherConfig()
         rdna.set_engine("amd_rdna")
-        rdna_env = build_victory_env(rdna, base_env={})
+        rdna_env = build_victory_env(rdna, base_env={}, detected_ram_gib=16.0)
         self.assertEqual(rdna_env["VICTORY_DLSS"], "0")
         self.assertEqual(rdna_env["VICTORY_PORT_CONSTANTS"], "1")
         self.assertEqual(rdna_env["VICTORY_WS_TRIM_COOLDOWN_S"], "40")
@@ -301,7 +304,13 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(env.get("VICTORY_COMPILE_MEMORY"), "0")
         self.assertEqual(env.get("VICTORY_WC_PIECES"), "2")
         self.assertEqual(env.get("VICTORY_UNIFIED_BACK"), "wc,coherent,cpu-only,unknown")
-        self.assertEqual(env.get("VICTORY_RO_BAR"), "0")
+        self.assertNotIn("VICTORY_RO_BAR", env)
+        self.assertEqual(env.get("VICTORY_PORT_CONSTANTS"), "1")
+        self.assertEqual(env.get("VICTORY_SUBMIT_SPLIT"), "1")
+        self.assertEqual(env.get("VICTORY_HEAP_HOOKS"), "1")
+        self.assertEqual(env.get("VICTORY_THIN_THREADS"), "3")
+        self.assertEqual(env.get("VICTORY_WIDE_THREADS"), "2")
+        self.assertEqual(env.get("VICTORY_LAND_THREADS"), "2")
         # 12 GB FG OFF leaves texture room native (~93%) and avoids 3000 MB soft-eviction thrash
         self.assertNotIn("VICTORY_TEXTURE_SOFT_MB", env)
         self.assertNotIn("VICTORY_TEXTURE_ROOM_PERCENT", env)
@@ -319,17 +328,21 @@ class EngineDeckTests(unittest.TestCase):
         self.assertEqual(env.get("VICTORY_SHADOW_EXTRAS"), "0")
         self.assertEqual(env.get("VICTORY_TESS_LOW"), "1")
 
-        # 2. v21 20 FPS TURBO preset sets DLSS UltraPerformance K + all 11 Hydra controls + aggressive cull
+        # 2. Legacy maxfps alias maps smoothly to BONITO 20+ FPS (real 256px textures + PORT1 + skip-bonito-20fps)
         nv.apply_preset("maxfps")
-        env_turbo = build_victory_env(nv, base_env={})
-        self.assertEqual(env_turbo.get("VICTORY_DLSS_MODE"), "ultraperformance")
-        self.assertEqual(env_turbo.get("VICTORY_LOW_SHADOWS"), "2")
-        self.assertEqual(env_turbo.get("VICTORY_SMALL_CULL"), "4.5")
-        self.assertEqual(env_turbo.get("VICTORY_TESS_LOW"), "1")
+        self.assertEqual(nv.preset, "bonito")
+        env_bonito = build_victory_env(nv, base_env={}, detected_vram_gib=12.0, detected_ram_gib=16.0)
+        self.assertEqual(env_bonito.get("VICTORY_DLSS_MODE"), "performance")
+        self.assertNotIn("VICTORY_WINDOW_MAX", env_bonito)
+        self.assertEqual(env_bonito.get("VICTORY_TEXTURE_MAX"), "256")
+        self.assertEqual(env_bonito.get("VICTORY_FLAT_WORLD_TEXTURES"), "0")
+        self.assertNotIn("VICTORY_TEXTURE_MIN_LOD", env_bonito)
+        self.assertEqual(env_bonito.get("VICTORY_LOD_SCALE"), "0.09")
+        self.assertEqual(env_bonito.get("VICTORY_SMALL_CULL"), "24.0")
+        self.assertEqual(env_bonito.get("VICTORY_PORT_CONSTANTS"), "1")
 
-        # 3. v21 ORIGINAL preset disables all 11 Hydra RAGE 9 overrides cleanly
+        # 3. v22 ORIGINAL preset disables all 11 Hydra RAGE 9 overrides cleanly while keeping unified Onda 22 CPU turbo
         nv.apply_preset("qualidade")
-        nv.ro_bar_rebar = True
         env_orig = build_victory_env(nv, base_env={})
         for k in (
             "VICTORY_LOW_SHADOWS",
@@ -345,7 +358,9 @@ class EngineDeckTests(unittest.TestCase):
             "VICTORY_TESS_LOW",
         ):
             self.assertNotIn(k, env_orig)
-        self.assertEqual(env_orig.get("VICTORY_RO_BAR"), "1")
+        self.assertNotIn("VICTORY_RO_BAR", env_orig)
+        self.assertEqual(env_orig.get("VICTORY_PORT_CONSTANTS"), "1")
+        self.assertEqual(env_orig.get("VICTORY_DSP_CONVOLVE"), "0")
 
         # 4. Modo HD Turbo: pure HDD disables writeback DiskCache; Hybrid SSD+HDD routes DiskCache to SSD!
         hdd_cfg = LauncherConfig(engine="nvidia", game_dir=r"E:\GTA6", stream_cache_dir=r"E:\Cache", hdd_mode="auto")
@@ -894,6 +909,138 @@ class EngineDeckTests(unittest.TestCase):
             self.assertEqual(loaded.heap_hooks, "on")
             self.assertEqual(loaded.submit_split, "on")
             self.assertEqual(loaded.f4_modmenu_open, "3d")
+
+    def test_onda22_bonito_preset_port1_amd_reset_and_unified_binary(self) -> None:
+        self.assertTrue(DEFAULT_BONITO_SKIP_FILE.exists())
+        self.assertIn("skip-bonito-20fps.txt", DEFAULT_BONITO_SKIP_FILE.name)
+        self.assertIn("bonito", BONITO_PRESETS)
+        self.assertIn("rdna_bonito", BONITO_PRESETS)
+
+        # 1. NVIDIA BONITO 20+ FPS on 8 GB RAM + RTX 3060 12 GB (real 256px textures, 1080p, PORT1, safe 8 GB RAM)
+        nv = LauncherConfig(engine="nvidia")
+        nv.apply_preset("bonito")
+        self.assertTrue(nv.is_bonito_preset())
+        self.assertFalse(nv.is_potato_preset())
+        env_8g = build_victory_env(
+            nv,
+            base_env={},
+            detected_vram_gib=12.0,
+            detected_gpu_name="NVIDIA GeForce RTX 3060",
+            detected_cpu_threads=12,
+            detected_ram_gib=8.0,
+        )
+        for k, expected in (
+            ("VICTORY_PORT_CONSTANTS", "1"),
+            ("VICTORY_TEXTURE_MAX", "256"),
+            ("VICTORY_FLAT_WORLD_TEXTURES", "0"),
+            ("VICTORY_MAX_ANISO", "4"),
+            ("VICTORY_DLSS_MODE", "performance"),
+            ("VICTORY_LOD_SCALE", "0.09"),
+            ("VICTORY_SMALL_CULL", "24.0"),
+            ("VICTORY_VEHICLE_LOD_BIAS", "5.0"),
+            ("VICTORY_AMBIENT", "0.75"),
+            ("VICTORY_NO_SHADOWS", "1"),
+            ("VICTORY_POTATO_EXTREME", "1"),
+            ("VICTORY_RAGE_CPU_CULL", "2"),
+            ("VICTORY_LOW_MEM", "potato"),
+            ("VICTORY_CARD_WINDOWS_MB", "384"),
+            ("VICTORY_WINDOWS_BAR_MB", "3584"),
+            ("VICTORY_SEND_SPARE_MB", "64"),
+            ("VICTORY_UPLOAD_POOL_MB", "24"),
+            ("VICTORY_BUFFER_POOL_MB", "32"),
+            ("VICTORY_TEXTURE_STAGE_MS", "1"),
+            ("VICTORY_TEXSPK_PASS_MS", "1"),
+            ("VICTORY_WS_TRIM_WATCHDOG", "1"),
+            ("VICTORY_SUBMIT_SPLIT", "1"),
+            ("VICTORY_HEAP_HOOKS", "1"),
+            ("VICTORY_ASK_EARLY", "2"),
+            ("VICTORY_ASK_FIRST", "0"),
+            ("VICTORY_ASK_JOIN_COST", "0"),
+        ):
+            self.assertEqual(env_8g.get(k), expected, f"BONITO 8GB {k} mismatch")
+        self.assertNotIn("VICTORY_TEXTURE_MIN_LOD", env_8g)
+        self.assertNotIn("VICTORY_RO_BAR", env_8g)
+        self.assertIn("skip-bonito-20fps.txt", env_8g.get("VICTORY_LEAVE_OUT", ""))
+        self.assertIn("VICTORY_XMEM_PAGE_FILES", env_8g)
+
+        # 2. AMD RDNA BONITO 20+ on 32 GB RAM (e.g. RX 7600 8 GB + 32 GB RAM): NO 8 GB pagefile/watchdog compromises!
+        rdna = LauncherConfig()
+        rdna.set_engine("amd_rdna")
+        self.assertEqual(rdna.preset, "rdna_bonito")
+        env_32g = build_victory_env(
+            rdna,
+            base_env={},
+            detected_vram_gib=8.0,
+            detected_gpu_name="AMD Radeon RX 7600",
+            detected_cpu_threads=12,
+            detected_ram_gib=32.0,
+        )
+        self.assertEqual(env_32g["VICTORY_DLSS"], "0")
+        self.assertEqual(env_32g["VICTORY_PORT_CONSTANTS"], "1")
+        self.assertEqual(env_32g["VICTORY_TEXTURE_MAX"], "256")
+        self.assertEqual(env_32g["VICTORY_DYNAMIC_SLOTS"], "262144")
+        self.assertEqual(env_32g["VICTORY_KEEP_FREED"], "1")
+        self.assertEqual(env_32g["VICTORY_WS_TRIM_MB"], "0")
+        self.assertNotIn("VICTORY_LOW_MEM", env_32g)
+        self.assertNotIn("VICTORY_XMEM_PAGE_FILES", env_32g)
+        self.assertNotIn("VICTORY_WS_TRIM_WATCHDOG", env_32g)
+        self.assertIn("skip-bonito-20fps.txt", env_32g.get("VICTORY_LEAVE_OUT", ""))
+
+        # 3. Switching AMD RDNA from rdna_potato -> equilibrado resets every stale Potato RAGE 9 field cleanly
+        rdna.apply_preset("rdna_potato")
+        self.assertEqual(rdna.ambient, "0.6")
+        self.assertTrue(rdna.rage_no_shadows)
+        rdna.apply_preset("equilibrado")
+        self.assertEqual(rdna.ambient, "0.8")
+        self.assertFalse(rdna.rage_no_shadows)
+        self.assertEqual(rdna.rage_low_shadows, "2")
+        self.assertEqual(rdna.rage_lod_scale, "0.25")
+        self.assertEqual(rdna.rage_small_cull, "2.0")
+        self.assertEqual(rdna.rage_flat_textures, "off")
+        self.assertFalse(rdna.citizen_fps_pack)
+        self.assertEqual(rdna.rage_cpu_cull, "off")
+
+        # 4. Unified v22 binary routing + BONITO settings.xml backup & restore + custom exe override
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            v21 = root / "bin-v21-pgo" / "victory.exe"
+            v22 = root / "bin-v22-potato" / "victory.exe"
+            custom = root / "custom-build" / "victory.exe"
+            for p in (v21, v22, custom):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"MZ")
+            cfg = LauncherConfig(
+                engine="nvidia",
+                preset="nitido",
+                victory_exe=str(v21),
+                potato_exe=str(v22),
+                data_dir=str(root / "perfil"),
+                cache_dir=str(root / "cache"),
+            )
+            # Even on nitido/bonito/qualidade, active_exe routes to v22 PGO!
+            self.assertEqual(cfg.active_exe(), str(v22))
+            # Explicit custom non-legacy exe is respected!
+            cfg.victory_exe = str(custom)
+            self.assertEqual(cfg.active_exe(), str(custom))
+
+            # BONITO backs up & restores settings.xml cleanly
+            sp = root / "perfil" / "7952987A" / "storage" / "settings" / "settings.xml"
+            sp.parent.mkdir(parents=True, exist_ok=True)
+            sp.write_text("<orig-bonito-test/>", encoding="utf-8")
+            cfg.apply_preset("bonito")
+            notes = ensure_seeded_dirs(cfg)
+            self.assertTrue(any("Bonito" in n for n in notes))
+            self.assertTrue(sp.with_name("settings.xml.pre-potato.bak").exists())
+            cfg.apply_preset("nitido")
+            ensure_seeded_dirs(cfg)
+            self.assertEqual(sp.read_text(encoding="utf-8"), "<orig-bonito-test/>")
+
+            # Legacy maxfps saved in config upgrades seamlessly to bonito on load()
+            cfg_p = root / "legacy-v26.json"
+            cfg.preset = "maxfps"
+            cfg.save(cfg_p)
+            reloaded = LauncherConfig.load(cfg_p)
+            self.assertEqual(reloaded.preset, "bonito")
 
 
 if __name__ == "__main__":

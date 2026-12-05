@@ -148,10 +148,18 @@ DEFAULT_POTATO_SETTINGS_SRC = _first_existing(
     fallback=APP_ROOT / "perf-profiles" / "settings-optijuegos-ultra.xml",
 )
 POTATO_PRESETS = frozenset({"potato", "rdna_potato", "rx580_potato"})
+BONITO_PRESETS = frozenset({"bonito", "rdna_bonito"})
 DEFAULT_SKIP_FILE = _first_existing(
     APP_ROOT / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
     LAB_DIR / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
     fallback=APP_ROOT / "perf-profiles" / "skip-perfil25-competitivo-v18.txt",
+)
+DEFAULT_BONITO_SKIP_FILE = _first_existing(
+    APP_ROOT / "perf-profiles" / "skip-bonito-20fps.txt",
+    LAB_DIR / "perf-profiles" / "skip-bonito-20fps.txt",
+    APP_ROOT / "perf-profiles" / "skip-bonito-cpu.txt",
+    LAB_DIR / "perf-profiles" / "skip-bonito-cpu.txt",
+    fallback=DEFAULT_SKIP_FILE,
 )
 DEFAULT_POTATO_SKIP_FILE = _first_existing(
     APP_ROOT / "perf-profiles" / "skip-optijuegos-v3.txt",
@@ -217,9 +225,9 @@ RX580_DEFAULT_SKIP_GROUPS: Tuple[str, ...] = ("bvhskin", "sptrace", "sprays", "s
 ENGINE_META: Dict[str, Dict[str, object]] = {
     "nvidia": {
         "name": "NVIDIA RTX",
-        "short": "v22 Onda 21 · DLSS 4 K",
-        "header": "NVIDIA RTX — v22 ONDA 21 TURBO",
-        "tech": "WAVE32 DXIL · AVX2 SIMD · PRIORITY CAP · F4 MOD PRO",
+        "short": "v22 Onda 22 · PORT1 · DLSS",
+        "header": "NVIDIA RTX — v22 ONDA 22 TURBO",
+        "tech": "WAVE32 DXIL · PORT1 IN-PLACE · AVX2 SIMD · F4 MOD PRO",
         "accent": (16, 217, 142),
         "accent2": (56, 189, 248),
         "hex": "#10D98E",
@@ -227,9 +235,9 @@ ENGINE_META: Dict[str, Dict[str, object]] = {
     },
     "amd_rdna": {
         "name": "AMD RDNA2+",
-        "short": "RX 6000-9000 · FSR",
-        "header": "AMD RDNA2+ — MESH NATIVO + FSR",
-        "tech": "RX 6000 / 7000 / 9000 · INFINITY CACHE",
+        "short": "RX 6000-9000 · Wave64",
+        "header": "AMD RDNA2+ — WAVE64 NATIVO + PORT1",
+        "tech": "RX 6000 / 7000 / 9000 · INFINITY CACHE · ONDA 22",
         "accent": (255, 59, 78),
         "accent2": (251, 113, 133),
         "hex": "#FF3B4E",
@@ -249,14 +257,36 @@ ENGINE_META: Dict[str, Dict[str, object]] = {
 
 ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
     "nvidia": {
-        "nitido": {
-            "label": "v21 NÍTIDO",
-            "subtitle": "1080p · Perf K · Hydra Seguro",
+        "bonito": {
+            "label": "BONITO 20+ FPS",
+            "subtitle": "1080p · Tex 256px · PORT1",
             "dlss_mode": "performance",
             "dlss_preset": "k",
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "ambient": "0.75",
+            "rage_low_shadows": "off",
+            "rage_no_shadows": True,
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.09",
+            "rage_small_cull": "24.0",
+            "rage_vehicle_lod": "5.0",
+            "rage_foliage_turbo": True,
+            "rage_flat_textures": "off",
+            "rage_subrender_threads": "2",
+            "citizen_fps_pack": True,
+            "rage_cpu_cull": "2",
+        },
+        "nitido": {
+            "label": "v22 NÍTIDO",
+            "subtitle": "1080p · Sombras 1024px · PORT1",
+            "dlss_mode": "performance",
+            "dlss_preset": "k",
+            "framegen": "off",
+            "console": "series-s",
+            "fps_max": "60",
+            "ambient": "0.8",
             "rage_low_shadows": "2",
             "rage_no_shadows": False,
             "rage_low_volumetric": True,
@@ -264,39 +294,20 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "2.0",
             "rage_vehicle_lod": "2.0",
             "rage_foliage_turbo": True,
-            "rage_flat_textures": "auto",
-            "rage_subrender_threads": "auto",
-            "citizen_fps_pack": False,
-            "rage_cpu_cull": "off",
-        },
-        "maxfps": {
-            "label": "v21 20 FPS TURBO",
-            "subtitle": "1080p · Ultra K · Máximo FPS",
-            "dlss_mode": "ultraperformance",
-            "dlss_preset": "k",
-            "framegen": "off",
-            "console": "series-s",
-            "fps_max": "60",
-            "rage_low_shadows": "2",
-            "rage_no_shadows": False,
-            "rage_low_volumetric": True,
-            "rage_lod_scale": "0.25",
-            "rage_small_cull": "4.5",
-            "rage_vehicle_lod": "2.0",
-            "rage_foliage_turbo": True,
-            "rage_flat_textures": "auto",
+            "rage_flat_textures": "off",
             "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
         "qualidade": {
-            "label": "v21 ORIGINAL",
+            "label": "v22 ORIGINAL",
             "subtitle": "1080p · Bal K · RAGE 9 Stock",
             "dlss_mode": "balanced",
             "dlss_preset": "k",
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "ambient": "0.8",
             "rage_low_shadows": "off",
             "rage_no_shadows": False,
             "rage_low_volumetric": False,
@@ -304,14 +315,14 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "rage_small_cull": "off",
             "rage_vehicle_lod": "off",
             "rage_foliage_turbo": False,
-            "rage_flat_textures": "auto",
+            "rage_flat_textures": "off",
             "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
         "potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Sem Sombras · Chão 1x1 · F4 Pro",
+            "subtitle": "Sem Sombras · Chão 1x1 · PORT1",
             "dlss_mode": "ultraperformance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -332,14 +343,42 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
         },
     },
     "amd_rdna": {
-        "equilibrado": {
-            "label": "RDNA EQUILIBRADO",
-            "subtitle": "1080p · Series S · Sem FG",
+        "rdna_bonito": {
+            "label": "RDNA BONITO 20+",
+            "subtitle": "1080p · Wave64 · Tex 256px",
             "amd_vram_safe": False,
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "ambient": "0.75",
+            "rage_low_shadows": "off",
+            "rage_no_shadows": True,
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.09",
+            "rage_small_cull": "24.0",
+            "rage_vehicle_lod": "5.0",
+            "rage_foliage_turbo": True,
+            "rage_flat_textures": "off",
+            "rage_subrender_threads": "2",
+            "citizen_fps_pack": True,
+            "rage_cpu_cull": "2",
+        },
+        "equilibrado": {
+            "label": "RDNA EQUILIBRADO",
+            "subtitle": "1080p · Sombras 1024px · Sem FG",
+            "amd_vram_safe": False,
+            "framegen": "off",
+            "console": "series-s",
+            "fps_max": "60",
+            "ambient": "0.8",
+            "rage_low_shadows": "2",
             "rage_no_shadows": False,
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.25",
+            "rage_small_cull": "2.0",
+            "rage_vehicle_lod": "2.0",
+            "rage_foliage_turbo": True,
+            "rage_flat_textures": "off",
             "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
@@ -351,26 +390,22 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
             "framegen": "off",
             "console": "series-s",
             "fps_max": "60",
+            "ambient": "0.8",
+            "rage_low_shadows": "2",
             "rage_no_shadows": False,
-            "rage_subrender_threads": "auto",
-            "citizen_fps_pack": False,
-            "rage_cpu_cull": "off",
-        },
-        "fsr2x": {
-            "label": "RDNA + FSR FG 2X",
-            "subtitle": "1080p · FSR 3 FrameGen 2x",
-            "amd_vram_safe": False,
-            "framegen": "fsr",
-            "console": "series-s",
-            "fps_max": "60",
-            "rage_no_shadows": False,
+            "rage_low_volumetric": True,
+            "rage_lod_scale": "0.25",
+            "rage_small_cull": "4.5",
+            "rage_vehicle_lod": "2.0",
+            "rage_foliage_turbo": True,
+            "rage_flat_textures": "off",
             "rage_subrender_threads": "auto",
             "citizen_fps_pack": False,
             "rage_cpu_cull": "off",
         },
         "rdna_potato": {
             "label": "POTATO MÁXIMO",
-            "subtitle": "Sem Sombras · Chão 1x1 · F4 Pro",
+            "subtitle": "Sem Sombras · Chão 1x1 · PORT1",
             "amd_vram_safe": True,
             "framegen": "off",
             "console": "series-s",
@@ -526,14 +561,21 @@ class LauncherConfig:
     def is_potato_preset(self) -> bool:
         return self.preset in POTATO_PRESETS
 
+    def is_bonito_preset(self) -> bool:
+        return self.preset in BONITO_PRESETS
+
     def active_exe(self) -> str:
         if self.engine == "amd_rx580":
             return self.rx580_exe
-        if self.is_potato_preset() and self.potato_exe and Path(self.potato_exe).exists():
+        # Respect an explicitly customized non-legacy engine binary if the user chose one in Settings
+        legacy_dirs = {"bin-v21-pgo", "bin-v20-pgo", "bin-v19-pgo"}
+        cur = self.amd_rdna_exe if self.engine == "amd_rdna" else self.victory_exe
+        if cur and Path(cur).parent.name not in legacy_dirs and Path(cur).exists():
+            return cur
+        # Route ALL NVIDIA & AMD RDNA presets to our Onda 22 PGO binary (bin-v22-potato\victory.exe) when staged
+        if self.potato_exe and Path(self.potato_exe).exists():
             return self.potato_exe
-        if self.engine == "amd_rdna":
-            return self.amd_rdna_exe
-        return self.victory_exe
+        return cur
 
     def active_cache_dir(self) -> str:
         if self.engine == "amd_rx580":
@@ -554,7 +596,11 @@ class LauncherConfig:
     def apply_preset(self, key: str) -> None:
         presets = ENGINE_PRESETS.get(self.engine, {})
         if key not in presets:
-            return
+            legacy_alias = {"maxfps": "bonito", "fsr2x": "rdna_bonito"}.get(key)
+            if legacy_alias and legacy_alias in presets:
+                key = legacy_alias
+            else:
+                return
         p = presets[key]
         self.preset = key
         for k, v in p.items():
@@ -630,6 +676,13 @@ class LauncherConfig:
                 repaired = True
             if cfg.submit_split not in ("auto", "on", "off"):
                 cfg.submit_split = "auto"
+                repaired = True
+            if cfg.preset not in ENGINE_PRESETS.get(cfg.engine, {}):
+                legacy_alias = {"maxfps": "bonito", "fsr2x": "rdna_bonito"}.get(cfg.preset)
+                if legacy_alias and legacy_alias in ENGINE_PRESETS.get(cfg.engine, {}):
+                    cfg.preset = legacy_alias
+                else:
+                    cfg.preset = next(iter(ENGINE_PRESETS[cfg.engine]))
                 repaired = True
             if repaired:
                 try:
@@ -1085,19 +1138,22 @@ def build_victory_env(
     win_mb = "1024" if vram_tier == "6gb" else ("1536" if vram_tier == "8gb" else ("3072" if high_vram_pc else "2048"))
     bar_mb = "256" if vram_tier == "6gb" else ("512" if vram_tier == "8gb" else ("1024" if high_vram_pc else "768"))
     tex_max = "512" if vram_tier == "6gb" else ("2048" if high_vram_pc else "1024")
-    thin_threads = "8" if high_end_cpu else "4"
-    wide_threads = "6" if high_end_cpu else "4"
+    thin_threads = "8" if high_end_cpu else "3"
+    wide_threads = "6" if high_end_cpu else "2"
+    land_threads = "4" if high_end_cpu else "2"
 
     dlss_active = (not is_amd) and (cfg.dlss_mode != "off") and has_sl
     dlss_fg_on = (cfg.framegen == "dlss") and dlss_active
     fsr_fg_on = (cfg.framegen == "fsr") and has_ffx
 
+    # Onda 22 breakthrough: xmem.rs (189051c) unlocks VICTORY_PORT_CONSTANTS=1 (185 MiB in-place)
+    # on BOTH NVIDIA RTX (Ampere driver 621.40+) AND AMD RDNA2+ (PCIe uploads -65%, SUB -6 ms, 0 errors)!
     if cfg.port_constants_mode == "on":
         port_const = "1"
     elif cfg.port_constants_mode == "off":
         port_const = "0"
     else:
-        port_const = "1" if is_amd else "0"
+        port_const = "1"
 
     tex_room: Optional[str] = None
     if cfg.texture_room_pct in ("70", "80", "86", "90", "92"):
@@ -1187,6 +1243,8 @@ def build_victory_env(
             "VICTORY_THIN": "1",
             "VICTORY_THIN_THREADS": thin_threads,
             "VICTORY_ASK_EARLY": "2",
+            "VICTORY_ASK_FIRST": "0",
+            "VICTORY_ASK_JOIN_COST": "0",
             "VICTORY_RECHECK_SOON": "0",
             "VICTORY_INDIRECT_MERGE": "1",
             "VICTORY_JOIN_PARTS": "8" if high_end_cpu else "16",
@@ -1195,6 +1253,8 @@ def build_victory_env(
             "VICTORY_RELAY_COPY": "1",
             "VICTORY_WIDE_BACK": "1",
             "VICTORY_WIDE_THREADS": wide_threads,
+            "VICTORY_LAND_THREADS": land_threads,
+            "VICTORY_THREADS_BY_CORES": "1",
             "VICTORY_CARD_REHASH_RUNS": "1",
             "VICTORY_JOIN_COPIES": "1",
             "VICTORY_CARD_STEPS": cfg.card_steps_stage,
@@ -1207,7 +1267,7 @@ def build_victory_env(
             "VICTORY_FAST_CORES": "1" if cfg.fast_cores else "0",
             "VICTORY_PLACED_ORDER": "1" if cfg.placed_order else "0",
             "VICTORY_D3D12_BACKGROUND": "1" if cfg.d3d12_background else "0",
-            "VICTORY_HELPER_PRIORITY": "1" if high_end_cpu else "0",
+            "VICTORY_HELPER_PRIORITY": "1",
             "VICTORY_TEXTURE_POOL": "1",
             "VICTORY_RIPE_BLOCKS": "0",
             "VICTORY_TEXTURE_NO_WAIT": "1",
@@ -1216,7 +1276,8 @@ def build_victory_env(
             "VICTORY_LEVELS_ON_DEMAND": "0",
             "VICTORY_PRELUDE_UPLOADS": "0" if hdd_active else ("1" if high_end_pc else "0"),
             "VICTORY_SHOW_NEW_LATER": "1",
-            "VICTORY_POOL_SMALL": "0",
+            "VICTORY_POOL_SMALL": "1",
+            "VICTORY_BUFFER_POOL": "1",
             "VICTORY_TABLED_REREAD": "1",
             "VICTORY_QUEUE_HOST_TEXTURES": "0",
             "VICTORY_HEAP_SYNC_FIRST": "1",
@@ -1239,11 +1300,36 @@ def build_victory_env(
             "VICTORY_GUARD_REST": "3000" if high_end_cpu else "20000",
             "VICTORY_LAND_SKIP": "1",
             "VICTORY_PICKED_WRITES": "1",
+            # Onda 18-22 unified CPU/UMA/stutter wins active across ALL NVIDIA & AMD RDNA presets
+            "VICTORY_STARTUP_PRIORITIES": "1",
+            "VICTORY_TITLE_AFFINITY": "free",
+            "VICTORY_RAGE_SPIN_CAP": "64",
+            "VICTORY_OFF_LINE": "1",
+            "VICTORY_THIN_COALESCE": "1",
+            "VICTORY_ROOT_SAME": "1",
+            "VICTORY_ROOT_TAILS": "1",
+            "VICTORY_SHARED_TABLES": "1",
+            "VICTORY_SAME_TABLES": "1",
+            "VICTORY_DUE_INDEX": "1",
+            "VICTORY_DSP_CONVOLVE": "0",
+            "VICTORY_DSTORAGE_POLL_WAIT_US": "500",
+            "VICTORY_LIBRARY_SAVE_S": "300",
+            "VICTORY_LIBRARY_SAVE_QUIET": "5000",
+            "VICTORY_KEEP_SHOWN": "1",
+            "VICTORY_SAMPLE_MASK": "0",
+            "VICTORY_PIPELINE_BOOST": "0",
+            "VICTORY_GAMEPLAY_ZERO_WAIT": "1",
+            "VICTORY_SCREEN_WAIT_ONCE": "1",
+            "VICTORY_SCREEN_EARLY": "0",
+            "VICTORY_SKIP_BINK": "1",
+            "VICTORY_LAND_OFFLOAD": "1",
+            "VICTORY_HEAP_HOOKS": "0" if cfg.heap_hooks == "off" else "1",
+            "VICTORY_SUBMIT_SPLIT": "0" if cfg.submit_split == "off" else "1",
+            "VICTORY_SUBMIT_CORE_ALONE": "1" if (cfg.submit_split != "off" and high_end_cpu) else "0",
         }
     )
     if high_end_cpu:
         env["VICTORY_UNDER_THREADS"] = "6"
-        env["VICTORY_LAND_THREADS"] = "4"
     if tex_room is not None:
         env["VICTORY_TEXTURE_ROOM_PERCENT"] = tex_room
     if vram_tier in ("6gb", "8gb"):
@@ -1271,8 +1357,8 @@ def build_victory_env(
                 "VICTORY_LIST_BELOW_SUBMIT": "1",
             }
         )
-    env["VICTORY_RO_BAR"] = "1" if cfg.ro_bar_rebar else "0"
-    # VIctory-Hydra stage15 + Onda 21 verified in-memory RAGE 9 & CPU controls
+    # Note: dead VICTORY_RO_BAR removed in Onda 22 (0 consumers in VIctory-NVIDIA runtime)
+    # VIctory-Hydra stage15 + Onda 21/22 verified in-memory RAGE 9 & CPU controls
     if cfg.rage_no_shadows:
         env["VICTORY_NO_SHADOWS"] = "1"
     elif cfg.rage_low_shadows in ("1", "2"):
@@ -1372,6 +1458,110 @@ def build_victory_env(
             env["VICTORY_DLSS_PRESET"] = cfg.dlss_preset
         if cfg.framegen == "fsr" and has_ffx:
             env["VICTORY_FIDELITYFX_DIR"] = str(ffx_dir)
+
+    if cfg.is_bonito_preset():
+        # Verified Onda 22 "BONITO 20+ FPS" sweetspot (exp69l): real 256px textures, real trees/grass/ocean/hair/sky,
+        # 1080p DLSS Performance K, +62% render distance (135.5m LOD 0.09), 0 clay textures, PORT_CONSTANTS=1 (-65% PCIe),
+        # ~2,000 draws/frame (skip-bonito-20fps.txt + POTATO_EXTREME=1 + Citizen v3 + RAGE_CPU_CULL=2).
+        tiny_ram = ram_gib <= 10.5
+        if vram_tier == "6gb":
+            b_buf, b_win, b_bar, b_room, b_send_spare, b_buf_pool, b_tex_soft = "512", "384", "512", "70", "48", "24", "512"
+        elif vram_tier == "8gb":
+            b_buf, b_win, b_bar, b_room, b_send_spare, b_buf_pool, b_tex_soft = "1024", "384", "1280", "72", "64", "32", "768"
+        else:
+            b_buf = "1536"
+            b_win = "384" if tiny_ram else "768"
+            b_bar = "3584"
+            b_room = "65" if tiny_ram else "82"
+            b_send_spare = "64" if tiny_ram else "96"
+            b_buf_pool = "32" if tiny_ram else "48"
+            b_tex_soft = "512" if tiny_ram else "2048"
+        if cfg.rage_no_shadows:
+            env.pop("VICTORY_LOW_SHADOWS", None)
+        env.pop("VICTORY_TEXTURE_MIN_LOD", None)
+        bonito_skip_posix = str(DEFAULT_BONITO_SKIP_FILE).replace("\\", "/")
+        env.update(
+            {
+                "VICTORY_NO_SHADOWS": "1" if cfg.rage_no_shadows else "0",
+                "VICTORY_POTATO_EXTREME": "1",
+                "VICTORY_LOD_SCALE": cfg.rage_lod_scale if cfg.rage_lod_scale != "off" else "0.09",
+                "VICTORY_SMALL_CULL": cfg.rage_small_cull if cfg.rage_small_cull != "off" else "24.0",
+                "VICTORY_VEHICLE_LOD_BIAS": cfg.rage_vehicle_lod if cfg.rage_vehicle_lod != "off" else "5.0",
+                "VICTORY_TEXTURE_MAX": "256",
+                "VICTORY_FLAT_WORLD_TEXTURES": "1" if cfg.rage_flat_textures == "on" else "0",
+                "VICTORY_MAX_ANISO": "4",
+                "VICTORY_AMBIENT": cfg.ambient if cfg.ambient != "off" else "0.75",
+                "VICTORY_UNIFIED_BACK": "wc,coherent,unknown",
+                "VICTORY_TEXTURE_HASH_EVERY": "64",
+                "VICTORY_HEAP_RECHECK": "0",
+                "VICTORY_TEXTURE_CATCHUP": "0",
+                "VICTORY_TEXTURE_SAME": "0",
+                "VICTORY_TEXSPK_PASS_MS": "1",
+                "VICTORY_TEXTURE_STAGE_MS": "1",
+                "VICTORY_WAIT_RESIDENT": "textures",
+                "VICTORY_RESIDENCY_HIGH": "1",
+                "VICTORY_CARD_ALL": "0",
+                "VICTORY_CARD_BUFFERS_MB": b_buf,
+                "VICTORY_CARD_WINDOWS_MB": b_win,
+                "VICTORY_WINDOWS_BAR_MB": b_bar,
+                "VICTORY_SEND_BAR": "0",
+                "VICTORY_SEND_SPARE_MB": b_send_spare,
+                "VICTORY_BUFFER_POOL": "1",
+                "VICTORY_BUFFER_POOL_MB": b_buf_pool,
+                "VICTORY_TEXTURE_SOFT_MB": b_tex_soft,
+                "VICTORY_TEXTURE_ROOM_PERCENT": b_room,
+                "VICTORY_TEXTURE_KEEP": "0" if tiny_ram else "1",
+                "VICTORY_PIPELINE_WORKERS": "2" if high_end_cpu else "1",
+                "VICTORY_TRANSLATE_JOBS": "2" if high_end_cpu else "1",
+                "VICTORY_DSTORAGE_WORKERS": "4" if high_end_cpu else "2",
+                "VICTORY_RAGE_SUBRENDER_THREADS": (
+                    cfg.rage_subrender_threads
+                    if cfg.rage_subrender_threads in ("2", "4")
+                    else ("4" if high_end_cpu else "2")
+                ),
+            }
+        )
+        if tiny_ram:
+            xmem_page_val = str(Path(eff_stream_dir) / "xmem-pages") if eff_stream_dir else "1"
+            env.update(
+                {
+                    "VICTORY_LOW_MEM": "potato",
+                    "VICTORY_XMEM_PAGE_FILES": xmem_page_val,
+                    "VICTORY_CARD_CPU_FILE": "0" if hdd_active else "1",
+                    "VICTORY_CARD_CPU_HEAP": "1" if hdd_active else "0",
+                    "VICTORY_WS_TRIM_WATCHDOG": "1",
+                    "VICTORY_WS_TRIM_MB": "3600",
+                    "VICTORY_WS_TRIM_3D_MB": "1400",
+                    "VICTORY_WS_TRIM_COOLDOWN_S": "2",
+                    "VICTORY_COMMIT_GROWTH": "0",
+                    "VICTORY_COMMIT_FLOOR_MB": "1536",
+                    "VICTORY_MEMORY_FLOOR_MB": "512",
+                    "VICTORY_COMPILE_MEMORY": "1",
+                    "VICTORY_SPARE_BLOCKS": "0",
+                    "VICTORY_KEEP_FREED": "0",
+                    "VICTORY_SPARE_SCALE": "1",
+                    "VICTORY_SLOT_EVICT": "1",
+                    "VICTORY_LIST_LAZY": "1",
+                    "VICTORY_LIST_POOL_IDLE_S": "15",
+                    "VICTORY_CARD_WINDOWS_IDLE_MS": "15000",
+                    "VICTORY_BUFFER_COPY_IDLE_S": "15",
+                    "VICTORY_BUFFER_COPY_IDLE_FREE_MB": "0",
+                    "VICTORY_ALLOCATOR_TRIM_S": "15",
+                    "VICTORY_BUFFERS_AHEAD": "0",
+                    "VICTORY_UPLOAD_POOL_MB": "24",
+                    "VICTORY_LOWSPEC_SNAPSHOT_MB": "16",
+                    "VICTORY_EXACT_POOL_MB": "16",
+                    "VICTORY_BURY_LAG": "4",
+                    "VICTORY_DYNAMIC_SLOTS": "65536",
+                    "VICTORY_DSTORAGE_IO_CONCURRENCY": "2",
+                    "VICTORY_DSTORAGE_BUFFER_BUDGET": "24",
+                    "VICTORY_DSTORAGE_RAM_CACHE_MB": "16",
+                    "VICTORY_DSTORAGE_SLAB_BUDGET_MB": "32",
+                    "VICTORY_DSTORAGE_STAGING_MB": "24",
+                }
+            )
+        if DEFAULT_BONITO_SKIP_FILE.exists():
+            env["VICTORY_LEAVE_OUT"] = f"@{bonito_skip_posix}"
 
     if cfg.is_potato_preset():
         # Verified VIctory v22-PGO Nuclear Potato + Onda 17 Frametime Smoothness recipe,
@@ -1622,16 +1812,17 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
             shutil.copytree(DEFAULT_CACHE_SRC, cache_dir, dirs_exist_ok=True)
             notes.append("Cache NVIDIA pré-aquecido restaurado.")
 
-    # Seed settings.xml safely: apply OptiJuegos low-RAM XML in Potato mode (with automatic one-time backup
-    # and clean restore when leaving Potato mode), while never overwriting user edits on standard presets!
+    # Seed settings.xml safely: apply OptiJuegos ultra XML in Potato/Bonito mode (with automatic one-time backup
+    # and clean restore when leaving Potato/Bonito mode), while never overwriting user edits on standard presets!
     settings_dst = data_dir / "7952987A" / "storage" / "settings" / "settings.xml"
     settings_bak = settings_dst.with_name("settings.xml.pre-potato.bak")
-    if cfg.is_potato_preset() and DEFAULT_POTATO_SETTINGS_SRC.exists():
+    if (cfg.is_potato_preset() or cfg.is_bonito_preset()) and DEFAULT_POTATO_SETTINGS_SRC.exists():
         settings_dst.parent.mkdir(parents=True, exist_ok=True)
         if settings_dst.exists() and not settings_bak.exists():
             shutil.copy2(settings_dst, settings_bak)
         shutil.copy2(DEFAULT_POTATO_SETTINGS_SRC, settings_dst)
-        notes.append("Modo Potato: settings-optijuegos-lowram.xml aplicado.")
+        tag = "Modo Potato" if cfg.is_potato_preset() else "Modo Bonito 20+"
+        notes.append(f"{tag}: settings-optijuegos-ultra.xml aplicado.")
     else:
         if settings_bak.exists():
             shutil.copy2(settings_bak, settings_dst)
@@ -1639,7 +1830,7 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
                 settings_bak.unlink()
             except OSError:
                 pass
-            notes.append("settings.xml original restaurado ao sair do Modo Potato.")
+            notes.append("settings.xml original restaurado ao sair do Modo Potato/Bonito.")
         elif DEFAULT_SETTINGS_SRC.exists() and not settings_dst.exists():
             settings_dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(DEFAULT_SETTINGS_SRC, settings_dst)

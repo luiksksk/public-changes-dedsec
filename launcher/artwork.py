@@ -68,7 +68,7 @@ def render_deck_backdrop(
     accent: Tuple[int, int, int] = (16, 217, 142),
     accent2: Tuple[int, int, int] = (56, 189, 248),
 ) -> Image.Image:
-    """Renders the v2.6 Carbon/Obsidian Cockpit bento layout tinted to the active GPU vendor."""
+    """Renders the v2.7 Carbon/Obsidian Cockpit bento layout tinted to the active GPU vendor."""
     img = Image.new("RGBA", (width, height), (9, 12, 18, 255))
     draw = ImageDraw.Draw(img, "RGBA")
 
@@ -99,7 +99,7 @@ def render_deck_backdrop(
     f_brand = load_font(["segoeuib.ttf", "arialbd.ttf"], 15)
     f_sub = load_font(["consolab.ttf", "segoeui.ttf"], 10)
     draw.text((64, 27), "VICTORY DECK", font=f_brand, fill=(242, 246, 252, 255), anchor="lm")
-    draw.text((64, 45), "ONDA 21 · v2.6", font=f_sub, fill=(*accent, 238), anchor="lm")
+    draw.text((64, 45), "ONDA 22 · v2.7", font=f_sub, fill=(*accent, 238), anchor="lm")
     draw.line([(16, 68), (SIDEBAR_W - 16, 68)], fill=(34, 46, 68, 185), width=1)
 
     # Hardware Detected card in sidebar (y = 342..494)
@@ -113,7 +113,7 @@ def render_deck_backdrop(
     img.paste(top_bar, (SIDEBAR_W + 1, 0))
     draw = ImageDraw.Draw(img, "RGBA")
 
-    # 5. Balanced Bento Cards on Main Workspace (v2.6)
+    # 5. Balanced Bento Cards on Main Workspace (v2.7)
     def bento_card(x0: int, y0: int, x1: int, y1: int, top_accent: Optional[Tuple[int, int, int]] = None) -> None:
         draw.rounded_rectangle([x0, y0, x1, y1], radius=12, fill=(16, 22, 34, 238), outline=(38, 52, 74, 228), width=1)
         if top_accent is not None:
