@@ -45,6 +45,7 @@ from core import (
     TrimResult,
     backup_saves,
     build_command,
+    build_runtime_env,
     build_victory_env,
     clear_engine_cache,
     detect_hardware_profile,
@@ -646,8 +647,13 @@ class VictoryEngineDeckApp:
                 summary = f"POTATO v22{shd}{cit}{cull} · PORT1 · LOD {self.cfg.rage_lod_scale}"
         elif self.cfg.is_bonito_preset():
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
-            ups = f"DLSS {dlss_short} {self.cfg.dlss_preset.upper()}" if eng == "nvidia" else "Wave64 Nativo"
-            summary = f"BONITO 20+ · 1080p · Tex 256px · {ups} · PORT1 · LOD {self.cfg.rage_lod_scale}"
+            if self.cfg.uses_larp():
+                ups = f"DLSS {dlss_short}" if eng == "nvidia" else f"FSR {dlss_short}"
+                fg = " · FSR FG 2x" if self.cfg.framegen == "fsr" else (f" · DLSS FG {min(4, max(2, int(self.cfg.framegen_mult)))}x" if self.cfg.framegen == "dlss" else "")
+                summary = f"BONITO 20+ (larp 8GB Zero-UMA) · 1080p · Tex 100% · {ups}{fg} · No-RT"
+            else:
+                ups = f"DLSS {dlss_short} {self.cfg.dlss_preset.upper()}" if eng == "nvidia" else "Wave64 Nativo"
+                summary = f"BONITO 20+ · 1080p · Tex 256px · {ups} · PORT1 · LOD {self.cfg.rage_lod_scale}"
         elif eng == "nvidia":
             dlss_short = {"performance": "PERF", "ultraperformance": "ULTRA", "balanced": "BAL", "quality": "QUAL", "dlaa": "DLAA"}.get(self.cfg.dlss_mode, "OFF")
             if self.cfg.framegen == "dlss":
@@ -817,7 +823,11 @@ class VictoryEngineDeckApp:
                 hint = (
                     "Modo RX 580: não exige Mesh Shaders. Cache pré-aquecido!"
                     if eng == "amd_rx580"
-                    else f"Cache pronto · F3 alterna HUD · Auto-trim a cada {self.cfg.mem_clean_interval_s}s."
+                    else (
+                        "larp 8 GB Zero-UMA pronto · F9 alterna HUD · F10 abre Menu/Trainer · Watchdog 250ms."
+                        if self.cfg.uses_larp()
+                        else f"Cache pronto · F3 alterna HUD · Auto-trim a cada {self.cfg.mem_clean_interval_s}s."
+                    )
                 )
                 self.canvas.itemconfigure(self.txt_status_hint, text=hint)
 
@@ -1112,7 +1122,7 @@ class VictoryEngineDeckApp:
             if not proceed_pf:
                 return
 
-        env = build_victory_env(
+        env = build_runtime_env(
             self.cfg,
             detected_vram_gib=self.hw.vram_gib,
             detected_gpu_name=self.hw.gpu_name,
@@ -1130,7 +1140,8 @@ class VictoryEngineDeckApp:
             )
             self.game_started_at = time.monotonic()
             self.last_trim_at = time.monotonic()
-            self._log(f"Iniciado [{ENGINE_META[self.cfg.engine]['name']}] PID {self.game_proc.pid} · Auto-trim {self.cfg.mem_clean_interval_s}s.")
+            rt_tag = "larp 8 GB" if self.cfg.uses_larp() else ENGINE_META[self.cfg.engine]["name"]
+            self._log(f"Iniciado [{rt_tag}] PID {self.game_proc.pid} · Auto-trim {self.cfg.mem_clean_interval_s}s.")
             self._refresh_ui()
         except Exception as exc:
             if self.game_log_fh is not None:
@@ -1172,7 +1183,7 @@ class VictoryEngineDeckApp:
 
         labels = {"shaders": "Aquecendo Shaders...", "warm": "Aquecendo Pipelines...", "preload": "Pré-compilando Shaders + Pipelines..."}
         self.job_progress = PreloadProgress(action=action, stage=labels.get(action, "Processando..."))
-        env = build_victory_env(
+        env = build_runtime_env(
             self.cfg,
             detected_vram_gib=self.hw.vram_gib,
             detected_gpu_name=self.hw.gpu_name,

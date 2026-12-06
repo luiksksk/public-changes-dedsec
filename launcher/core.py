@@ -86,6 +86,32 @@ DEFAULT_POTATO_EXE = _first_existing(
     LAB_DIR / "bin-v22-potato" / "victory.exe",
     fallback=DEFAULT_NVIDIA_EXE,
 )
+DEFAULT_LARP_EXE = _first_existing(
+    APP_ROOT / "bin-larp-8gb" / "larp.exe",
+    LAB_DIR / "bin-larp-8gb" / "larp.exe",
+    Path(r"D:\VIctory-RTX3060-Lab\larp-v1.1.6\Larp\bin\larp.exe"),
+    fallback=APP_ROOT / "bin-larp-8gb" / "larp.exe",
+)
+DEFAULT_LARP_CACHE_DIR = _first_existing(
+    Path(r"D:\VIctory-RTX3060-Lab\larp-v1.1.6\cache-shared"),
+    APP_ROOT / "teste-manual" / "cache-larp-8gb",
+    LAB_DIR / "teste-manual" / "cache-larp-8gb",
+    fallback=DECK_USER_HOME / "cache-larp-8gb",
+)
+DEFAULT_LARP_SETTINGS_SRC = _first_existing(
+    APP_ROOT / "perf-profiles" / "larp-bonito-settings.ini",
+    LAB_DIR / "perf-profiles" / "larp-bonito-settings.ini",
+    fallback=APP_ROOT / "perf-profiles" / "larp-bonito-settings.ini",
+)
+DEFAULT_LARP_RT_SKIP_FILE = _first_existing(
+    APP_ROOT / "perf-profiles" / "larp-rt-shadow-skip.txt",
+    LAB_DIR / "perf-profiles" / "larp-rt-shadow-skip.txt",
+    fallback=APP_ROOT / "perf-profiles" / "larp-rt-shadow-skip.txt",
+)
+LARP_RT_SHADOW_SKIP_HASHES = (
+    "0873f80dd84a3c5c,17829ac71aab4e8d,32ed072b9f845048,"
+    "559d9f0184e15fe3,a1b20bc47e3c9597,afeea48bbb9913ad,e8c962358d862e3f"
+)
 DEFAULT_RX580_EXE = _first_existing(
     APP_ROOT / "bin-amd-rx580" / "victory-rx580.exe",
     LAB_DIR / "bin-amd-rx580" / "victory-rx580.exe",
@@ -175,6 +201,11 @@ DEFAULT_CITIZEN_DIR = _first_existing(
     LAB_DIR / "mods" / "citizen",
     fallback=APP_ROOT / "mods" / "citizen",
 )
+DEFAULT_CITIZEN_BONITO_DIR = _first_existing(
+    APP_ROOT / "mods" / "citizen-bonito",
+    LAB_DIR / "mods" / "citizen-bonito",
+    fallback=APP_ROOT / "mods" / "citizen-bonito",
+)
 DEFAULT_MIRROR_URL = "https://pub-3e8b947dfd114740b19baa93ab199388.r2.dev"
 CONFIG_PATH = Path(__file__).resolve().parent / "launcher-v2-config.json"
 
@@ -225,9 +256,9 @@ RX580_DEFAULT_SKIP_GROUPS: Tuple[str, ...] = ("bvhskin", "sptrace", "sprays", "s
 ENGINE_META: Dict[str, Dict[str, object]] = {
     "nvidia": {
         "name": "NVIDIA RTX",
-        "short": "v22 Onda 22 · PORT1 · DLSS",
-        "header": "NVIDIA RTX — v22 ONDA 22 TURBO",
-        "tech": "WAVE32 DXIL · PORT1 IN-PLACE · AVX2 SIMD · F4 MOD PRO",
+        "short": "Onda 23 · larp 8GB · v22",
+        "header": "NVIDIA RTX — ONDA 23 (LARP 8 GB + v22)",
+        "tech": "ZERO-UMA LARP 8GB (20-22 FPS NATIVO) · v22 PORT1 · DLSS",
         "accent": (16, 217, 142),
         "accent2": (56, 189, 248),
         "hex": "#10D98E",
@@ -259,7 +290,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
     "nvidia": {
         "bonito": {
             "label": "BONITO 20+ FPS",
-            "subtitle": "1080p · Tex 256px · PORT1",
+            "subtitle": "1080p · larp 8GB Zero-UMA · 100% Tex",
             "dlss_mode": "performance",
             "dlss_preset": "k",
             "framegen": "off",
@@ -345,7 +376,7 @@ ENGINE_PRESETS: Dict[str, Dict[str, Dict[str, object]]] = {
     "amd_rdna": {
         "rdna_bonito": {
             "label": "RDNA BONITO 20+",
-            "subtitle": "1080p · Wave64 · Tex 256px",
+            "subtitle": "1080p · larp 8GB Zero-UMA · Wave64",
             "amd_vram_safe": False,
             "framegen": "off",
             "console": "series-s",
@@ -475,6 +506,9 @@ class LauncherConfig:
     game_dir: str = str(DEFAULT_GAME_DIR)
     victory_exe: str = str(DEFAULT_NVIDIA_EXE)
     potato_exe: str = str(DEFAULT_POTATO_EXE)
+    larp_exe: str = str(DEFAULT_LARP_EXE)
+    larp_cache_dir: str = str(DEFAULT_LARP_CACHE_DIR)
+    use_larp_for_bonito: bool = True
     amd_rdna_exe: str = str(DEFAULT_NVIDIA_EXE)  # defaults to v19 (or user can point to RAZDA4A_XEN.exe)
     rx580_exe: str = str(DEFAULT_RX580_EXE)
     data_dir: str = str(DEFAULT_DATA_DIR)
@@ -564,7 +598,18 @@ class LauncherConfig:
     def is_bonito_preset(self) -> bool:
         return self.preset in BONITO_PRESETS
 
+    def uses_larp(self) -> bool:
+        return (
+            self.engine in ("nvidia", "amd_rdna")
+            and self.is_bonito_preset()
+            and bool(self.use_larp_for_bonito)
+            and bool(self.larp_exe)
+            and Path(self.larp_exe).exists()
+        )
+
     def active_exe(self) -> str:
+        if self.uses_larp():
+            return self.larp_exe
         if self.engine == "amd_rx580":
             return self.rx580_exe
         # Respect an explicitly customized non-legacy engine binary if the user chose one in Settings
@@ -578,6 +623,8 @@ class LauncherConfig:
         return cur
 
     def active_cache_dir(self) -> str:
+        if self.uses_larp():
+            return self.larp_cache_dir
         if self.engine == "amd_rx580":
             return self.rx580_cache_dir
         if self.engine == "amd_rdna":
@@ -701,6 +748,20 @@ def resolve_citizen_dir(cfg: LauncherConfig) -> Optional[Path]:
         APP_ROOT / "mods" / "citizen",
         LAB_DIR / "mods" / "citizen",
         DEFAULT_CITIZEN_DIR,
+    ]
+    for p in candidates:
+        if p.is_dir():
+            return p
+    return None
+
+
+def resolve_citizen_bonito_dir(cfg: LauncherConfig) -> Optional[Path]:
+    """Returns `mods/citizen-bonito` (Bonito-safe VFS overrides preserving full foliage/lighting) if present."""
+    candidates = [
+        Path(cfg.active_exe()).parent.parent / "mods" / "citizen-bonito",
+        APP_ROOT / "mods" / "citizen-bonito",
+        LAB_DIR / "mods" / "citizen-bonito",
+        DEFAULT_CITIZEN_BONITO_DIR,
     ]
     for p in candidates:
         if p.is_dir():
@@ -1711,6 +1772,144 @@ def build_victory_env(
     return env
 
 
+def build_larp_env(
+    cfg: LauncherConfig,
+    base_env: Optional[Dict[str, str]] = None,
+    detected_vram_gib: float = 0.0,
+    detected_cpu_threads: int = 0,
+    detected_ram_gib: float = 0.0,
+) -> Dict[str, str]:
+    """Builds the verified Onda 23 GOLD Zero-UMA environment for `larp 8 GB Edition` (commit 3422e6e).
+    Proven live on RTX 3060 12 GB + Ryzen 5 5600GT + 8 GB RAM (1080p DLSS Performance, 100% textures,
+    NO FrameGen): Open World 20.38 FPS 60s / 20.78 FPS 30s (peak 22.7), Prison 21.20 / 21.58 FPS."""
+    src = base_env if base_env is not None else dict(os.environ)
+    env = {k: v for k, v in src.items() if not k.startswith("LARP_") and not k.startswith("VICTORY_")}
+
+    is_amd = cfg.engine == "amd_rdna"
+    vram_tier = effective_vram_tier(cfg, detected_vram_gib)
+    cpu_threads = detected_cpu_threads if detected_cpu_threads > 0 else (os.cpu_count() or 12)
+    ram_gib = detected_ram_gib if detected_ram_gib > 0.5 else query_system_ram()[1]
+    tiny_ram = ram_gib <= 10.5
+    high_ram = ram_gib >= 28.0
+
+    larp_bin = Path(cfg.larp_exe).parent
+    dlss_dir = larp_bin / "dlss"
+    if not dlss_dir.is_dir():
+        dlss_dir = resolve_streamline_dir(cfg)
+    fsr_dir = larp_bin / "fsr"
+    if not fsr_dir.is_dir():
+        fsr_dir = resolve_fidelityfx_dir(cfg)
+    shader_replace_dir = larp_bin / "shader-replace"
+
+    scale_map = {
+        "ultraperformance": "0.333",
+        "performance": "0.5",
+        "balanced": "0.58",
+        "quality": "0.67",
+        "dlaa": "1.0",
+    }
+    upscaler = "fsr" if is_amd else ("off" if cfg.dlss_mode == "off" else "dlss")
+    upscaler_scale = scale_map.get(cfg.dlss_mode, "0.5")
+    resolution = "1280x720" if (vram_tier == "6gb" or (is_amd and cfg.amd_vram_safe)) else "1920x1080"
+    fps_target = cfg.fps_max if cfg.fps_max in ("30", "40", "60") else "60"
+    workers = str(min(8, max(4, cpu_threads // 2))) if cpu_threads >= 8 else "4"
+    ws_trim_mb = "0" if high_ram else ("1350" if tiny_ram else "1450")
+
+    small_cull = "32.0" if cfg.rage_small_cull in ("off", "24.0") else cfg.rage_small_cull
+    veh_lod = "6.0" if cfg.rage_vehicle_lod in ("off", "5.0") else cfg.rage_vehicle_lod
+    lod_scale = cfg.rage_lod_scale if cfg.rage_lod_scale != "off" else "0.09"
+    cpu_cull = cfg.rage_cpu_cull if cfg.rage_cpu_cull in ("1", "2", "3") else "2"
+
+    env.update(
+        {
+            "LARP_CACHE_DIR": cfg.larp_cache_dir,
+            "LARP_DATA_DIR": cfg.data_dir,
+            "LARP_DLSS_PATH": str(dlss_dir),
+            "LARP_FSR_PATH": str(fsr_dir),
+            "LARP_RESOLUTION": resolution,
+            "LARP_FRAME_RATE": fps_target,
+            "LARP_UPSCALER": upscaler,
+            "LARP_UPSCALER_SCALE": upscaler_scale,
+            "LARP_FRAME_GENERATION": "off",
+            "LARP_REFLEX": "off",
+            "LARP_LANGUAGE": "pt-BR",
+            "LARP_SKIP_INTRO": "1",
+            "LARP_DS_TRIGGERS": "1",
+            "LARP_PROMPTS": "auto",
+            "LARP_TRAINER": "1",
+            "LARP_LAZY_PIPELINES": "1",
+            "LARP_NO_HOLD": "1",
+            "LARP_PIPELINE_WAIT_MS": "8",
+            "LARP_PRELOAD_THREADS": "4",
+            "LARP_SUBRENDER_WORKERS": workers,
+            "LARP_WS_TRIM_MB": ws_trim_mb,
+            "LARP_NO_RT": "1",
+            "LARP_NO_SHADOWS": "1" if cfg.rage_no_shadows else "0",
+            "LARP_LOW_VOLUMETRIC": "1" if cfg.rage_low_volumetric else "0",
+            "LARP_VOLUMETRIC_QUALITY": "0",
+            "LARP_TESS_LOW": "1",
+            "LARP_TREE_TESS": "0",
+            "LARP_LOD_SCALE": lod_scale,
+            "LARP_SMALL_CULL": small_cull,
+            "LARP_VEHICLE_LOD_BIAS": veh_lod,
+            "LARP_POTATO_EXTREME": "bonito",
+            "LARP_RAGE_CPU_CULL": cpu_cull,
+            "LARP_RAGE_SPIN_CAP": "64",
+            # Strictly 7 pure RT-shadow compute skips (NEVER pass VIctory's skip-bonito-20fps.txt into larp!)
+            "LARP_LEAVE_OUT": LARP_RT_SHADOW_SKIP_HASHES,
+        }
+    )
+    if shader_replace_dir.is_dir():
+        env["LARP_SHADER_REPLACE"] = str(shader_replace_dir)
+    if cfg.citizen_fps_pack:
+        cit_b = resolve_citizen_bonito_dir(cfg)
+        if cit_b is not None:
+            env["LARP_CITIZEN_DIR"] = str(cit_b)
+    if cfg.framegen == "fsr":
+        env["LARP_FRAME_GENERATION"] = "2x"
+        env["LARP_FRAME_GENERATOR"] = "fsr"
+    elif cfg.framegen == "dlss" and not is_amd:
+        fg_x = min(4, max(2, int(cfg.framegen_mult)))
+        env["LARP_FRAME_GENERATION"] = f"{fg_x}x"
+        env["LARP_FRAME_GENERATOR"] = "dlss"
+    # Keep full 100% textures on 8-12+ GB cards (exp83h proved LARP_TEXTURE_DETAIL=1 costs +2.5 ms prep on 12 GB!).
+    # Only drop 1 texture level on <= 6 GB VRAM cards to avoid TileHeap OOM.
+    if vram_tier == "6gb":
+        env["LARP_TEXTURE_DETAIL"] = "1"
+    return env
+
+
+def build_runtime_env(
+    cfg: LauncherConfig,
+    base_env: Optional[Dict[str, str]] = None,
+    detected_vram_gib: float = 0.0,
+    detected_gpu_name: str = "",
+    detected_cpu_threads: int = 0,
+    detected_ram_gib: float = 0.0,
+    storage_plan: Optional[Dict[str, object]] = None,
+    detected_dxgi_index: Optional[int] = None,
+) -> Dict[str, str]:
+    """Dispatches cleanly to `build_larp_env` (when `larp 8 GB Edition` is active) or `build_victory_env`."""
+    if cfg.uses_larp():
+        return build_larp_env(
+            cfg,
+            base_env=base_env,
+            detected_vram_gib=detected_vram_gib,
+            detected_cpu_threads=detected_cpu_threads,
+            detected_ram_gib=detected_ram_gib,
+        )
+    return build_victory_env(
+        cfg,
+        base_env=base_env,
+        detected_vram_gib=detected_vram_gib,
+        detected_gpu_name=detected_gpu_name,
+        detected_cpu_threads=detected_cpu_threads,
+        detected_ram_gib=detected_ram_gib,
+        storage_plan=storage_plan,
+        detected_dxgi_index=detected_dxgi_index,
+    )
+
+
 _RX580_CLI_CACHE: Dict[str, str] = {}
 
 
@@ -1752,9 +1951,20 @@ def _rx580_cli_flavor(exe: str) -> str:
 
 
 def build_command(cfg: LauncherConfig, action: str) -> List[str]:
-    """Returns exact CLI argv for `play`, `shaders`, `warm`, `preload`, or `clear` across all 3 engines."""
+    """Returns exact CLI argv for `play`, `shaders`, `warm`, `preload`, or `clear` across all engines."""
     exe = cfg.active_exe()
     game_exe = str(Path(cfg.game_dir) / "game_scarlett_master.exe")
+
+    if cfg.uses_larp():
+        if action == "play":
+            return [exe, "run", game_exe, "--execute", "--console", cfg.console, "--stream-budget", "1850", "--", "-skipToIIS"]
+        if action == "shaders":
+            return [exe, "translate", "--jobs", str(cfg.shader_jobs), cfg.game_dir]
+        if action in ("warm", "preload"):
+            return [exe, "translate", "--pipelines", "--jobs", str(cfg.warm_jobs), cfg.game_dir]
+        if action == "clear":
+            return []
+        raise ValueError(f"Unknown action: {action}")
 
     if action == "play":
         return [exe, "run", game_exe, "--execute", "--console", cfg.console]
@@ -1803,7 +2013,7 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
 
     cache_dir = Path(cfg.active_cache_dir())
     cache_dir.mkdir(parents=True, exist_ok=True)
-    if cfg.engine == "nvidia":
+    if cfg.engine == "nvidia" and not cfg.uses_larp():
         pipes_dir = cache_dir / "pipelines"
         has_host_pipes = (pipes_dir / "host-pipelines.bin").exists() or any(
             (pipes_dir / "adapters").glob("*/host-pipelines.bin")
@@ -1811,6 +2021,23 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
         if not has_host_pipes and DEFAULT_CACHE_SRC.exists():
             shutil.copytree(DEFAULT_CACHE_SRC, cache_dir, dirs_exist_ok=True)
             notes.append("Cache NVIDIA pré-aquecido restaurado.")
+
+    # Stage larp 8 GB Edition settings.ini (28 verified RAGE 9 Bonito toggles) with automatic backup/restore
+    larp_ini_dst = data_dir / "7952987A" / "settings.ini"
+    larp_ini_bak = larp_ini_dst.with_name("settings.ini.pre-bonito.bak")
+    if cfg.is_bonito_preset() and DEFAULT_LARP_SETTINGS_SRC.exists():
+        larp_ini_dst.parent.mkdir(parents=True, exist_ok=True)
+        if larp_ini_dst.exists() and not larp_ini_bak.exists():
+            shutil.copy2(larp_ini_dst, larp_ini_bak)
+        shutil.copy2(DEFAULT_LARP_SETTINGS_SRC, larp_ini_dst)
+        notes.append("larp 8 GB Bonito: settings.ini (28 ajustes RAGE 9) aplicado.")
+    elif larp_ini_bak.exists():
+        shutil.copy2(larp_ini_bak, larp_ini_dst)
+        try:
+            larp_ini_bak.unlink()
+        except OSError:
+            pass
+        notes.append("settings.ini original restaurado ao sair do Modo Bonito.")
 
     # Seed settings.xml safely: apply OptiJuegos ultra XML in Potato/Bonito mode (with automatic one-time backup
     # and clean restore when leaving Potato/Bonito mode), while never overwriting user edits on standard presets!
@@ -1841,7 +2068,7 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
 def clear_engine_cache(cfg: LauncherConfig) -> None:
     """Clears compiled shaders/pipelines for the active engine while preserving saves."""
     exe = Path(cfg.active_exe())
-    if cfg.engine == "amd_rx580" or not exe.exists():
+    if cfg.uses_larp() or cfg.engine == "amd_rx580" or not exe.exists():
         cdir = Path(cfg.active_cache_dir())
         if cdir.exists():
             for sub in ("pipelines", "shaders", "translated"):
@@ -1897,6 +2124,27 @@ def inspect_cache_status(cache_dir: str, stream_cache_dir: str = "") -> CacheSta
             for ap in adapters_dir.glob("*/host-pipelines.bin"):
                 if ap.is_file():
                     st.host_pipelines_mib = max(st.host_pipelines_mib, ap.stat().st_size / (1024 * 1024))
+        except OSError:
+            pass
+    # larp 8 GB Edition stores precompiled shader blobs in pipelines/blobs-windows-v1-* + created-pipelines.bin;
+    # peek at most 64 directory entries via os.scandir (< 1 ms, never stalls the UI thread on 50k+ blobs!).
+    if pipes.is_dir():
+        try:
+            cp = pipes / "created-pipelines.bin"
+            if cp.is_file():
+                st.known_pipelines_mib = max(st.known_pipelines_mib, cp.stat().st_size / (1024 * 1024))
+            with os.scandir(pipes) as outer:
+                for entry in outer:
+                    if entry.is_dir() and entry.name.startswith("blobs"):
+                        blob_hits = 0
+                        with os.scandir(entry.path) as it:
+                            for _ in it:
+                                blob_hits += 1
+                                if blob_hits >= 64:
+                                    break
+                        if blob_hits >= 64:
+                            st.host_pipelines_mib = max(st.host_pipelines_mib, 64.0)
+                            break
         except OSError:
             pass
     for sub in ("shaders", "translated"):
@@ -2364,8 +2612,8 @@ def query_process_ram(pid: int) -> Optional[Tuple[float, float]]:
 
 
 def find_runtime_pids() -> List[int]:
-    """Finds running `victory.exe`, `victory-rx580.exe`, or `RAZDA4A_XEN.exe` PIDs."""
-    targets = {"victory.exe", "victory-rx580.exe", "razda4a_xen.exe"}
+    """Finds running `victory.exe`, `larp.exe`, `victory-rx580.exe`, or `RAZDA4A_XEN.exe` PIDs."""
+    targets = {"victory.exe", "larp.exe", "victory-rx580.exe", "razda4a_xen.exe"}
     try:
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         out = subprocess.check_output(

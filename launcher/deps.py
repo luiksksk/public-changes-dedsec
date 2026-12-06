@@ -251,17 +251,24 @@ def inspect_dependencies(cfg: LauncherConfig) -> List[DependencyItem]:
         )
     )
 
-    # 5. Runtime VIctory v21 / v22 Potato (NVIDIA RTX & AMD RDNA2+)
+    # 5. Runtime VIctory v21 / v22 / larp 8 GB (NVIDIA RTX & AMD RDNA2+)
+    larp_exe = Path(cfg.larp_exe) if getattr(cfg, "larp_exe", "") else Path("")
     potato_exe = Path(cfg.potato_exe) if getattr(cfg, "potato_exe", "") else Path("")
-    nv_exe = potato_exe if (cfg.is_potato_preset() and getattr(cfg, "potato_exe", "") and _is_valid_pe(potato_exe)) else Path(cfg.victory_exe)
+    if cfg.uses_larp() and _is_valid_pe(larp_exe):
+        nv_exe = larp_exe
+    elif cfg.is_potato_preset() and getattr(cfg, "potato_exe", "") and _is_valid_pe(potato_exe):
+        nv_exe = potato_exe
+    else:
+        nv_exe = Path(cfg.victory_exe)
     nv_ok = _is_valid_pe(nv_exe)
+    larp_tag = " + larp 8GB OK" if (getattr(cfg, "larp_exe", "") and _is_valid_pe(larp_exe) and nv_exe != larp_exe) else ""
     items.append(
         DependencyItem(
             key="runtime_v19",
-            name="Runtime VIctory v21 / v22 RTX & RDNA2+ (victory.exe)",
-            description="Baixa do seu Mirror (com SHA-256) ou release oficial em 1 clique.",
+            name="Runtime VIctory v21/v22 + larp 8 GB (NVIDIA/RDNA2+)",
+            description="Baixa larp 8 GB Edition (Bonito 20+ FPS) e VIctory v21/v22 do Mirror com SHA-256.",
             installed=nv_ok,
-            detail=f"Pronto ({nv_exe.stat().st_size / (1024 * 1024):.1f} MiB · {nv_exe.parent.name})" if nv_ok else "Ausente — configure URL do Mirror ou clique em BAIXAR",
+            detail=f"Pronto ({nv_exe.name} {nv_exe.stat().st_size / (1024 * 1024):.1f} MiB · {nv_exe.parent.name}{larp_tag})" if nv_ok else "Ausente — configure URL do Mirror ou clique em BAIXAR",
             optional=(cfg.engine == "amd_rx580"),
         )
     )
@@ -290,6 +297,8 @@ def _install_d3d12(cfg: LauncherConfig, log: Callable[[str], None], cf: int) -> 
     }
     if getattr(cfg, "potato_exe", ""):
         targets.add(Path(cfg.potato_exe).parent / "D3D12")
+    if getattr(cfg, "larp_exe", ""):
+        targets.add(Path(cfg.larp_exe).parent / "D3D12")
 
     raw: Optional[bytes] = None
     if resolve_mirror_url(cfg):
@@ -343,8 +352,19 @@ def _install_runtime_v19(cfg: LauncherConfig, log: Callable[[str], None], cf: in
                         installed_notes.append(f"v22 Potato ({ver22})")
                         if not _is_valid_pe(dst):
                             dst.write_bytes(data22)
+            if getattr(cfg, "larp_exe", ""):
+                got_larp = _fetch_mirror_asset(cfg, "larp_8gb", log)
+                if got_larp is not None:
+                    data_larp, ver_larp = got_larp
+                    if len(data_larp) > 500_000 and data_larp[:2] == b"MZ":
+                        l_dst = Path(cfg.larp_exe)
+                        l_dst.parent.mkdir(parents=True, exist_ok=True)
+                        l_dst.write_bytes(data_larp)
+                        installed_notes.append(f"larp 8 GB ({ver_larp})")
             if installed_notes:
                 if not is_agility_sdk_current(dst.parent / "D3D12" / "D3D12Core.dll"):
+                    _install_d3d12(cfg, log, cf)
+                elif getattr(cfg, "larp_exe", "") and _is_valid_pe(Path(cfg.larp_exe)) and not is_agility_sdk_current(Path(cfg.larp_exe).parent / "D3D12" / "D3D12Core.dll"):
                     _install_d3d12(cfg, log, cf)
                 return (True, f"Runtime baixado do mirror com SHA-256 OK: {', '.join(installed_notes)}!")
         except ValueError as exc:

@@ -38,7 +38,7 @@ PRESERVE_NAMES = {
 
 @dataclass
 class LocalVersion:
-    version: str = "2.7.0"
+    version: str = "2.8.0"
     repo: str = DEFAULT_REPO
     branch: str = DEFAULT_BRANCH
     commit: str = ""
@@ -83,7 +83,7 @@ class LocalVersion:
 class UpdateCheckResult:
     ok: bool
     update_available: bool = False
-    local_version: str = "2.7.0"
+    local_version: str = "2.8.0"
     local_commit: str = ""
     remote_commit: str = ""
     remote_message: str = ""

@@ -10,16 +10,21 @@ from core import (
     DEFAULT_BONITO_SKIP_FILE,
     DEFAULT_CACHE_DIR,
     DEFAULT_CITIZEN_DIR,
+    DEFAULT_LARP_RT_SKIP_FILE,
+    DEFAULT_LARP_SETTINGS_SRC,
     DEFAULT_POTATO_EXE,
     DEFAULT_POTATO_SETTINGS_SRC,
     DEFAULT_RX580_EXE,
     DEFAULT_RX580_FFX_DIR,
     ENGINE_PRESETS,
+    LARP_RT_SHADOW_SKIP_HASHES,
     POTATO_PRESETS,
     LauncherConfig,
     PreloadProgress,
     backup_saves,
     build_command,
+    build_larp_env,
+    build_runtime_env,
     build_victory_env,
     classify_gpu_engine,
     clear_engine_cache,
@@ -779,12 +784,14 @@ class EngineDeckTests(unittest.TestCase):
             # Build tiny valid-format PE payloads (>500 KiB for exes, >4 MiB for D3D12Core.dll)
             exe_v21 = b"MZ" + b"V21" + b"\x00" * 520_000
             exe_v22 = b"MZ" + b"V22" + b"\x00" * 520_000
+            exe_larp = b"MZ" + b"LRP" + b"\x00" * 520_000
             exe_rx = b"MZ" + b"RX5" + b"\x00" * 520_000
             d3d_dll = b"MZ" + b"D3D" + b"\x00" * 4_100_000
             ffx_dll = b"MZ" + b"FFX" + b"\x00" * 20_000
 
             (mirror_dir / "runtimes" / "victory-v21-pgo.exe").write_bytes(exe_v21)
             (mirror_dir / "runtimes" / "victory-v22-potato.exe").write_bytes(exe_v22)
+            (mirror_dir / "runtimes" / "larp-8gb-v1.1.6-3422e6e.exe").write_bytes(exe_larp)
             (mirror_dir / "runtimes" / "victory-rx580.exe").write_bytes(exe_rx)
 
             agility_zip_path = mirror_dir / "sdks" / "agility-sdk-1.620.2.zip"
@@ -808,6 +815,7 @@ class EngineDeckTests(unittest.TestCase):
                 "assets": {
                     "victory_v21_pgo": {"path": "runtimes/victory-v21-pgo.exe", "version": "v21-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-v21-pgo.exe")},
                     "victory_v22_potato": {"path": "runtimes/victory-v22-potato.exe", "version": "v22-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-v22-potato.exe")},
+                    "larp_8gb": {"path": "runtimes/larp-8gb-v1.1.6-3422e6e.exe", "version": "larp-8gb-test", "sha256": h_file(mirror_dir / "runtimes" / "larp-8gb-v1.1.6-3422e6e.exe")},
                     "victory_rx580": {"path": "runtimes/victory-rx580.exe", "version": "rx-test", "sha256": h_file(mirror_dir / "runtimes" / "victory-rx580.exe")},
                     "agility_sdk": {"path": "sdks/agility-sdk-1.620.2.zip", "version": "1.620.2", "sha256": h_file(agility_zip_path)},
                     "amd_fsr": {"path": "sdks/fidelityfx-v2.4.0.zip", "version": "2.4.0", "sha256": h_file(ffx_zip_path)},
@@ -831,6 +839,7 @@ class EngineDeckTests(unittest.TestCase):
                     preset="potato",
                     victory_exe=str(install_root / "bin-v21-pgo" / "victory.exe"),
                     potato_exe=str(install_root / "bin-v22-potato" / "victory.exe"),
+                    larp_exe=str(install_root / "bin-larp-8gb" / "larp.exe"),
                     amd_rdna_exe=str(install_root / "bin-v21-pgo" / "victory.exe"),
                     rx580_exe=str(install_root / "bin-amd-rx580" / "victory-rx580.exe"),
                     mirror_url=f"http://127.0.0.1:{port}/",
@@ -842,7 +851,9 @@ class EngineDeckTests(unittest.TestCase):
                 self.assertTrue(ok_nv, msg_nv)
                 self.assertEqual(Path(cfg.victory_exe).read_bytes(), exe_v21)
                 self.assertEqual(Path(cfg.potato_exe).read_bytes(), exe_v22)
+                self.assertEqual(Path(cfg.larp_exe).read_bytes(), exe_larp)
                 self.assertEqual((Path(cfg.potato_exe).parent / "D3D12" / "D3D12Core.dll").read_bytes(), d3d_dll)
+                self.assertEqual((Path(cfg.larp_exe).parent / "D3D12" / "D3D12Core.dll").read_bytes(), d3d_dll)
 
                 ok_rx, msg_rx = install_dependency("runtime_rx580", cfg)
                 self.assertTrue(ok_rx, msg_rx)
@@ -1041,6 +1052,121 @@ class EngineDeckTests(unittest.TestCase):
             cfg.save(cfg_p)
             reloaded = LauncherConfig.load(cfg_p)
             self.assertEqual(reloaded.preset, "bonito")
+
+    def test_onda23_larp_8gb_bonito_zero_uma_and_fallback(self) -> None:
+        self.assertTrue(DEFAULT_LARP_SETTINGS_SRC.exists())
+        self.assertTrue(DEFAULT_LARP_RT_SKIP_FILE.exists())
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            v22 = root / "bin-v22-potato" / "victory.exe"
+            larp_bin = root / "Larp" / "bin"
+            larp_exe = larp_bin / "larp.exe"
+            for p in (v22, larp_exe):
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"MZ" + b"\x00" * 520_000)
+            (larp_bin / "dlss").mkdir(exist_ok=True)
+            (larp_bin / "fsr").mkdir(exist_ok=True)
+            (larp_bin / "shader-replace").mkdir(exist_ok=True)
+
+            larp_cache = root / "cache-larp"
+            blobs_dir = larp_cache / "pipelines" / "blobs-windows-v1-test"
+            blobs_dir.mkdir(parents=True, exist_ok=True)
+            for i in range(70):
+                (blobs_dir / f"blob_{i:03d}").write_bytes(b"b")
+
+            cfg = LauncherConfig(
+                engine="nvidia",
+                preset="nitido",
+                victory_exe=str(v22),
+                potato_exe=str(v22),
+                larp_exe=str(larp_exe),
+                larp_cache_dir=str(larp_cache),
+                data_dir=str(root / "perfil"),
+                cache_dir=str(root / "cache-nv"),
+                game_dir=str(root / "GTA6"),
+            )
+            # Non-bonito stays on VIctory v22
+            self.assertFalse(cfg.uses_larp())
+            self.assertEqual(cfg.active_exe(), str(v22))
+
+            # Bonito routes automatically to larp 8 GB Edition with exact GOLD exp83h env & CLI!
+            cfg.apply_preset("bonito")
+            self.assertTrue(cfg.uses_larp())
+            self.assertEqual(cfg.active_exe(), str(larp_exe))
+            self.assertEqual(cfg.active_cache_dir(), str(larp_cache))
+
+            cmd = build_command(cfg, "play")
+            self.assertEqual(cmd[0], str(larp_exe))
+            self.assertIn("--stream-budget", cmd)
+            self.assertIn("1850", cmd)
+            self.assertIn("-skipToIIS", cmd)
+            self.assertEqual(build_command(cfg, "preload")[1:3], ["translate", "--pipelines"])
+
+            env = build_runtime_env(cfg, base_env={"VICTORY_OLD": "x", "LARP_OLD": "y"}, detected_vram_gib=12.0, detected_cpu_threads=12, detected_ram_gib=8.0)
+            self.assertNotIn("VICTORY_OLD", env)
+            self.assertNotIn("LARP_OLD", env)
+            self.assertNotIn("LARP_TEXTURE_DETAIL", env)  # Full 100% textures on 12 GB!
+            for k, expected in (
+                ("LARP_RESOLUTION", "1920x1080"),
+                ("LARP_UPSCALER", "dlss"),
+                ("LARP_UPSCALER_SCALE", "0.5"),
+                ("LARP_FRAME_GENERATION", "off"),
+                ("LARP_REFLEX", "off"),
+                ("LARP_LAZY_PIPELINES", "1"),
+                ("LARP_NO_HOLD", "1"),
+                ("LARP_PIPELINE_WAIT_MS", "8"),
+                ("LARP_SUBRENDER_WORKERS", "6"),
+                ("LARP_WS_TRIM_MB", "1350"),
+                ("LARP_NO_RT", "1"),
+                ("LARP_NO_SHADOWS", "1"),
+                ("LARP_LOW_VOLUMETRIC", "1"),
+                ("LARP_VOLUMETRIC_QUALITY", "0"),
+                ("LARP_TESS_LOW", "1"),
+                ("LARP_TREE_TESS", "0"),
+                ("LARP_LOD_SCALE", "0.09"),
+                ("LARP_SMALL_CULL", "32.0"),
+                ("LARP_VEHICLE_LOD_BIAS", "6.0"),
+                ("LARP_POTATO_EXTREME", "bonito"),
+                ("LARP_RAGE_CPU_CULL", "2"),
+                ("LARP_RAGE_SPIN_CAP", "64"),
+                ("LARP_LEAVE_OUT", LARP_RT_SHADOW_SKIP_HASHES),
+            ):
+                self.assertEqual(env.get(k), expected, f"larp 8GB {k} mismatch")
+
+            # Optional FSR FrameGen 2x and 6 GB VRAM texture cap work cleanly
+            cfg.framegen = "fsr"
+            env_fg = build_larp_env(cfg, base_env={}, detected_vram_gib=6.0, detected_cpu_threads=12, detected_ram_gib=8.0)
+            self.assertEqual(env_fg["LARP_FRAME_GENERATION"], "2x")
+            self.assertEqual(env_fg["LARP_FRAME_GENERATOR"], "fsr")
+            self.assertEqual(env_fg["LARP_TEXTURE_DETAIL"], "1")
+            self.assertEqual(env_fg["LARP_RESOLUTION"], "1280x720")
+
+            # Fast scandir cache check recognizes larp's blobs-windows-v1-* as warm
+            st = inspect_cache_status(str(larp_cache))
+            self.assertTrue(st.is_warm)
+
+            # settings.ini backup & restore on Bonito enter/exit
+            ini_p = root / "perfil" / "7952987A" / "settings.ini"
+            ini_p.parent.mkdir(parents=True, exist_ok=True)
+            ini_p.write_text("[picture]\ncustom = 1\n", encoding="utf-8")
+            notes = ensure_seeded_dirs(cfg)
+            self.assertTrue(any("settings.ini" in n for n in notes))
+            self.assertIn("grass_lod = 0.25", ini_p.read_text(encoding="utf-8"))
+            self.assertTrue(ini_p.with_name("settings.ini.pre-bonito.bak").exists())
+            cfg.apply_preset("nitido")
+            ensure_seeded_dirs(cfg)
+            self.assertEqual(ini_p.read_text(encoding="utf-8"), "[picture]\ncustom = 1\n")
+            self.assertFalse(ini_p.with_name("settings.ini.pre-bonito.bak").exists())
+
+            # Clean fallback to VIctory Wave 4.0 when larp.exe is absent or disabled
+            cfg.apply_preset("bonito")
+            cfg.use_larp_for_bonito = False
+            self.assertFalse(cfg.uses_larp())
+            self.assertEqual(cfg.active_exe(), str(v22))
+            fb_env = build_runtime_env(cfg, base_env={}, detected_vram_gib=12.0, detected_ram_gib=8.0)
+            self.assertIn("VICTORY_PORT_CONSTANTS", fb_env)
+            self.assertNotIn("LARP_NO_RT", fb_env)
 
 
 if __name__ == "__main__":

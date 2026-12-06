@@ -65,6 +65,9 @@
 !/perf-profiles/skip-optijuegos-ultra.txt
 !/perf-profiles/skip-optijuegos-nuclear.txt
 !/perf-profiles/skip-optijuegos-v3.txt
+!/perf-profiles/skip-bonito-20fps.txt
+!/perf-profiles/larp-bonito-settings.ini
+!/perf-profiles/larp-rt-shadow-skip.txt
 !/perf-profiles/settings-perfil25-competitivo.xml
 !/perf-profiles/settings-optijuegos-lowram.xml
 !/perf-profiles/settings-optijuegos-ultra.xml

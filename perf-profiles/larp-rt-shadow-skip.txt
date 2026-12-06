@@ -1,0 +1,9 @@
+# larp 8 GB Edition - 7 pure RT-shadow compute shader hashes ONLY
+# Safe for larp's real diffuse/sun lighting (never use VIctory's skip-bonito-20fps.txt in larp!)
+0873f80dd84a3c5c
+17829ac71aab4e8d
+32ed072b9f845048
+559d9f0184e15fe3
+a1b20bc47e3c9597
+afeea48bbb9913ad
+e8c962358d862e3f
