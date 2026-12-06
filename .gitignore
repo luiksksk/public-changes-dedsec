@@ -71,6 +71,7 @@
 !/perf-profiles/settings-perfil25-competitivo.xml
 !/perf-profiles/settings-optijuegos-lowram.xml
 !/perf-profiles/settings-optijuegos-ultra.xml
+!/perf-profiles/settings-bonito-onda23.xml
 !/launcher/
 /launcher/*
 !/launcher/app.py

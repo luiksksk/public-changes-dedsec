@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  GTA VI (RAGE 9) - Perfil BONITO COMPLETO (Sem Ray Tracing) - Onda 23
+  Texturas nitidas (manualMipBias=0.0, texLodScale stock, textureQuality=High),
+  arvores/palmeiras reais (treeQuality=Medium), grama 3D, oceano com reflexos SSR reais
+  (waterReflectionSSR=true, 256x128), cabelo real (hairQuality=Medium), resolucao 1920x1080,
+  Ray Tracing e passes planares/densidade excessiva reduzidos para 20+ FPS nativos em 8 GB RAM.
+-->
+<rage__fwSystemSettingsCollection>
+  <versionMajor value="6" />
+  <versionMinor value="0" />
+  <graphics>
+    <versionMajor value="6" />
+    <versionMinor value="0" />
+    <hdr value="false" />
+    <hdrIntensity value="50" />
+    <hdrPeakBrightnessUIDefaultNits value="600" />
+    <hdrPeakBrightnessGameDefaultNits value="1000" />
+    <hdrPeakBrightnessManuallyChanged value="false" />
+    <hdrPeakBrightness value="1000" />
+    <hdrBlackLevels value="50" />
+    <hdrFilmicMode value="true" />
+    <gamma value="15" />
+    <anisotropicFiltering value="4" />
+    <desiredFPS value="60" />
+    <directionalShadowQuality>Low</directionalShadowQuality>
+    <fsrQuality value="0" />
+    <globalIlluminationQuality>Low</globalIlluminationQuality>
+    <graphicsQualityPreset value="0.000000" />
+    <hairQuality>Medium</hairQuality>
+    <lightingQuality>Low</lightingQuality>
+    <localShadowQuality>Low</localShadowQuality>
+    <mirrorQuality>Low</mirrorQuality>
+    <particleQuality>Low</particleQuality>
+    <pedDensity>Low</pedDensity>
+    <reflectionQuality>Low</reflectionQuality>
+    <shadowGrassShadows>Low</shadowGrassShadows>
+    <taa>Low</taa>
+    <tessellation>Low</tessellation>
+    <textureQuality>High</textureQuality>
+    <vehicleDensity>Low</vehicleDensity>
+    <volumetricsQuality>Low</volumetricsQuality>
+    <waterQuality>Medium</waterQuality>
+  </graphics>
+  <advancedGraphics>
+    <versionMajor value="6" />
+    <versionMinor value="0" />
+    <asyncComputeEnabled value="true" />
+    <alphaTransmission>Low</alphaTransmission>
+    <bvhQuality>Low</bvhQuality>
+    <damageModelsEnabled value="false" />
+    <decalQuality>Low</decalQuality>
+    <decorationResolutionShift value="3" />
+    <directionalScreenSpaceShadowQuality value="0.000000" />
+    <fsrSharpen value="0.200000" />
+    <grassLod value="0.010000" />
+    <hairSimulationQuality>Low</hairSimulationQuality>
+    <lodScale value="0.090000" />
+    <texLodScale_Global value="1.000000" />
+    <texLodScale_Mat_High value="0.250000" />
+    <texLodScale_Mat_Med value="0.500000" />
+    <texLodScale_Mat_Low value="1.000000" />
+    <texLodScale_Buildings value="1.000000" />
+    <texLodScale_Objects value="1.000000" />
+    <texLodScale_HD value="1.000000" />
+    <texLodScale_OrphanHD value="1.000000" />
+    <texLodScale_LOD value="2.000000" />
+    <texLodScale_SLOD1 value="4.000000" />
+    <texLodScale_SLOD2 value="8.000000" />
+    <texLodScale_SLOD3 value="16.000000" />
+    <texLodScale_SLOD4 value="32.000000" />
+    <smallCullThreshold value="32.000000" />
+    <maxTexUpgradesPerFrame value="1" />
+    <textureStreamingQuality>Low</textureStreamingQuality>
+    <lensFlaresScreenResDivExponent value="6" />
+    <motionBlur value="false" />
+    <motionBlurLimit value="0.000000" />
+    <motionBlurScale value="0.000000" />
+    <particleLightingQuality>Low</particleLightingQuality>
+    <rtLocalShadows>Low</rtLocalShadows>
+    <rtLODLightShadows value="false" />
+    <rtDynamicShadows value="false" />
+    <shadowAlphaTintedShadows value="false" />
+    <shadowLongShadows value="false" />
+    <shadowParticleShadows value="false" />
+    <sharpenEnabled value="true" />
+    <sharpenIntensity value="0.600000" />
+    <ssroSampleCount value="0" />
+    <terrainQuality>Low</terrainQuality>
+    <terrainShadowQuality>Low</terrainShadowQuality>
+    <transferQueuesEnabled value="true" />
+    <treeQuality>Medium</treeQuality>
+    <treeTessellationEnabled value="false" />
+    <vehicleLodBias value="6.000000" />
+    <vehicleHDCount value="0" />
+    <volumetricsLightingQuality>Low</volumetricsLightingQuality>
+    <volumetricsRaymarchQuality>Low</volumetricsRaymarchQuality>
+    <volumetricsRaymarchResolutionUnclamped value="false" />
+    <waterLightingQuality>Low</waterLightingQuality>
+    <waterReflectionResX value="256" />
+    <waterReflectionResY value="128" />
+    <waterReflectionSSR value="true" />
+    <waterReflectionQuality>Low</waterReflectionQuality>
+    <waterRefractionQuality>Low</waterRefractionQuality>
+    <waterSimulationQuality>Low</waterSimulationQuality>
+    <waterTessellationQuality>Low</waterTessellationQuality>
+    <worldHeightShadowQuality value="0.000000" />
+    <mapMSAA value="false" />
+    <vrsEnabled value="false" />
+    <timecycleQuality>Low</timecycleQuality>
+    <manualMipBias value="0.000000" />
+  </advancedGraphics>
+  <video>
+    <versionMajor value="6" />
+    <versionMinor value="0" />
+    <uiOverlay value="true" />
+    <uiResolution>
+      <width value="1920" />
+      <height value="1080" />
+    </uiResolution>
+    <adapterIndex value="0" />
+    <outputIndex value="0" />
+    <refreshRate>
+      <numerator value="60" />
+      <denominator value="1" />
+    </refreshRate>
+    <windowed value="2" />
+    <vsync value="0" />
+    <allowPauseOnFocusLoss value="false" />
+  </video>
+  <audio>
+    <versionMajor value="1" />
+    <versionMinor value="0" />
+    <lowFrequencySoundUpdate value="true" />
+    <sfxVolume value="10" />
+    <musicVolume value="10" />
+    <dialogVolume value="10" />
+    <masterVolume value="10" />
+  </audio>
+  <display>
+    <versionMajor value="1" />
+    <versionMinor value="0" />
+    <safezoneSize value="0" />
+  </display>
+  <system>
+    <numBytesPerAnsiChar value="1" />
+    <cardName>DirectX 12 GPU</cardName>
+  </system>
+</rage__fwSystemSettingsCollection>

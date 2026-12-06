@@ -173,6 +173,11 @@ DEFAULT_POTATO_SETTINGS_SRC = _first_existing(
     LAB_DIR / "perf-profiles" / "settings-optijuegos-lowram.xml",
     fallback=APP_ROOT / "perf-profiles" / "settings-optijuegos-ultra.xml",
 )
+DEFAULT_BONITO_SETTINGS_SRC = _first_existing(
+    APP_ROOT / "perf-profiles" / "settings-bonito-onda23.xml",
+    LAB_DIR / "perf-profiles" / "settings-bonito-onda23.xml",
+    fallback=DEFAULT_POTATO_SETTINGS_SRC,
+)
 POTATO_PRESETS = frozenset({"potato", "rdna_potato", "rx580_potato"})
 BONITO_PRESETS = frozenset({"bonito", "rdna_bonito"})
 DEFAULT_SKIP_FILE = _first_existing(
@@ -2039,17 +2044,22 @@ def ensure_seeded_dirs(cfg: LauncherConfig) -> List[str]:
             pass
         notes.append("settings.ini original restaurado ao sair do Modo Bonito.")
 
-    # Seed settings.xml safely: apply OptiJuegos ultra XML in Potato/Bonito mode (with automatic one-time backup
-    # and clean restore when leaving Potato/Bonito mode), while never overwriting user edits on standard presets!
+    # Seed settings.xml safely: apply Bonito Onda 23 XML in Bonito mode (preserving textureQuality=High & hairQuality=Medium
+    # so larp 8 GB never falls back to Potato shaders!) and OptiJuegos ultra XML in Potato mode (both with automatic backup/restore).
     settings_dst = data_dir / "7952987A" / "storage" / "settings" / "settings.xml"
     settings_bak = settings_dst.with_name("settings.xml.pre-potato.bak")
-    if (cfg.is_potato_preset() or cfg.is_bonito_preset()) and DEFAULT_POTATO_SETTINGS_SRC.exists():
+    if cfg.is_bonito_preset() and DEFAULT_BONITO_SETTINGS_SRC.exists():
+        settings_dst.parent.mkdir(parents=True, exist_ok=True)
+        if settings_dst.exists() and not settings_bak.exists():
+            shutil.copy2(settings_dst, settings_bak)
+        shutil.copy2(DEFAULT_BONITO_SETTINGS_SRC, settings_dst)
+        notes.append(f"Modo Bonito 20+: {DEFAULT_BONITO_SETTINGS_SRC.name} aplicado.")
+    elif cfg.is_potato_preset() and DEFAULT_POTATO_SETTINGS_SRC.exists():
         settings_dst.parent.mkdir(parents=True, exist_ok=True)
         if settings_dst.exists() and not settings_bak.exists():
             shutil.copy2(settings_dst, settings_bak)
         shutil.copy2(DEFAULT_POTATO_SETTINGS_SRC, settings_dst)
-        tag = "Modo Potato" if cfg.is_potato_preset() else "Modo Bonito 20+"
-        notes.append(f"{tag}: settings-optijuegos-ultra.xml aplicado.")
+        notes.append("Modo Potato: settings-optijuegos-ultra.xml aplicado.")
     else:
         if settings_bak.exists():
             shutil.copy2(settings_bak, settings_dst)
