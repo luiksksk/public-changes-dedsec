@@ -261,9 +261,9 @@ RX580_DEFAULT_SKIP_GROUPS: Tuple[str, ...] = ("bvhskin", "sptrace", "sprays", "s
 ENGINE_META: Dict[str, Dict[str, object]] = {
     "nvidia": {
         "name": "NVIDIA RTX",
-        "short": "Onda 23 · larp 8GB · v22",
-        "header": "NVIDIA RTX — ONDA 23 (LARP 8 GB + v22)",
-        "tech": "ZERO-UMA LARP 8GB (20-22 FPS NATIVO) · v22 PORT1 · DLSS",
+        "short": "Onda 24 · larp 8GB · v22",
+        "header": "NVIDIA RTX — ONDA 24 (LARP 8 GB v1.1.11 + v22)",
+        "tech": "ZERO-UMA LARP 8GB (CPU<=75% · VRAM ~4.6GB) · v22 PORT1 · DLSS",
         "accent": (16, 217, 142),
         "accent2": (56, 189, 248),
         "hex": "#10D98E",
@@ -1784,9 +1784,9 @@ def build_larp_env(
     detected_cpu_threads: int = 0,
     detected_ram_gib: float = 0.0,
 ) -> Dict[str, str]:
-    """Builds the verified Onda 23 GOLD Zero-UMA environment for `larp 8 GB Edition` (commit 3422e6e).
-    Proven live on RTX 3060 12 GB + Ryzen 5 5600GT + 8 GB RAM (1080p DLSS Performance, 100% textures,
-    NO FrameGen): Open World 20.38 FPS 60s / 20.78 FPS 30s (peak 22.7), Prison 21.20 / 21.58 FPS."""
+    """Builds the verified Onda 24 GOLD Zero-UMA environment for `larp 8 GB Edition` (v1.1.11 + Clancy + Xiaohu,
+    commit 1d9d620). Proven live on RTX 3060 12 GB + Ryzen 5 5600GT + 8 GB RAM across Open World, House v28, and
+    Prison: proc CPU <=75% (physical-cores-first), VRAM 4.5-4.8 GiB (<=8 GB cap), smooth p95/p99, 0 errors."""
     src = base_env if base_env is not None else dict(os.environ)
     env = {k: v for k, v in src.items() if not k.startswith("LARP_") and not k.startswith("VICTORY_")}
 
@@ -1818,7 +1818,7 @@ def build_larp_env(
     resolution = "1280x720" if (vram_tier == "6gb" or (is_amd and cfg.amd_vram_safe)) else "1920x1080"
     fps_target = cfg.fps_max if cfg.fps_max in ("30", "40", "60") else "60"
     workers = str(min(8, max(4, cpu_threads // 2))) if cpu_threads >= 8 else "4"
-    ws_trim_mb = "0" if high_ram else ("1350" if tiny_ram else "1450")
+    ws_trim_mb = "0" if high_ram else ("1750" if tiny_ram else "1450")
 
     small_cull = "32.0" if cfg.rage_small_cull in ("off", "24.0") else cfg.rage_small_cull
     veh_lod = "6.0" if cfg.rage_vehicle_lod in ("off", "5.0") else cfg.rage_vehicle_lod
@@ -1842,12 +1842,22 @@ def build_larp_env(
             "LARP_DS_TRIGGERS": "1",
             "LARP_PROMPTS": "auto",
             "LARP_TRAINER": "1",
+            "LARP_CPU_TARGET_PCT": "75",
             "LARP_LAZY_PIPELINES": "1",
             "LARP_NO_HOLD": "1",
+            "LARP_LAZY_PREWARM_DRAWN": "1",
+            "LARP_MAX_DRAWN_KEEP": "1024",
             "LARP_PIPELINE_WAIT_MS": "8",
-            "LARP_PRELOAD_THREADS": "4",
+            "LARP_PRELOAD_THREADS": "2",
+            "LARP_DSTORAGE_WORKERS": "3",
             "LARP_SUBRENDER_WORKERS": workers,
             "LARP_WS_TRIM_MB": ws_trim_mb,
+            "LARP_HEAP_MB": "64",
+            "LARP_TILE_HEAPS": "1",
+            "LARP_TEXHEAP_MB": "32",
+            "LARP_KEPT_MIPS_MB": "384",
+            "LARP_MEMORY_ORPHANS": "1",
+            "LARP_OWNERLESS_VIEWS": "262144",
             "LARP_NO_RT": "1",
             "LARP_NO_SHADOWS": "1" if cfg.rage_no_shadows else "0",
             "LARP_LOW_VOLUMETRIC": "1" if cfg.rage_low_volumetric else "0",
@@ -1859,7 +1869,7 @@ def build_larp_env(
             "LARP_VEHICLE_LOD_BIAS": veh_lod,
             "LARP_POTATO_EXTREME": "bonito",
             "LARP_RAGE_CPU_CULL": cpu_cull,
-            "LARP_RAGE_SPIN_CAP": "64",
+            "LARP_RAGE_SPIN_CAP": "32",
             # Strictly 7 pure RT-shadow compute skips (NEVER pass VIctory's skip-bonito-20fps.txt into larp!)
             "LARP_LEAVE_OUT": LARP_RT_SHADOW_SKIP_HASHES,
         }
@@ -1962,7 +1972,7 @@ def build_command(cfg: LauncherConfig, action: str) -> List[str]:
 
     if cfg.uses_larp():
         if action == "play":
-            return [exe, "run", game_exe, "--execute", "--console", cfg.console, "--stream-budget", "1850", "--", "-skipToIIS"]
+            return [exe, "run", game_exe, "--execute", "--console", cfg.console, "--stream-budget", "1850", "--card-budget", "7680", "--", "-skipToIIS"]
         if action == "shaders":
             return [exe, "translate", "--jobs", str(cfg.shader_jobs), cfg.game_dir]
         if action in ("warm", "preload"):

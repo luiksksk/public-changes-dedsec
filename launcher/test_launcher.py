@@ -1100,6 +1100,8 @@ class EngineDeckTests(unittest.TestCase):
             self.assertEqual(cmd[0], str(larp_exe))
             self.assertIn("--stream-budget", cmd)
             self.assertIn("1850", cmd)
+            self.assertIn("--card-budget", cmd)
+            self.assertIn("7680", cmd)
             self.assertIn("-skipToIIS", cmd)
             self.assertEqual(build_command(cfg, "preload")[1:3], ["translate", "--pipelines"])
 
@@ -1113,11 +1115,22 @@ class EngineDeckTests(unittest.TestCase):
                 ("LARP_UPSCALER_SCALE", "0.5"),
                 ("LARP_FRAME_GENERATION", "off"),
                 ("LARP_REFLEX", "off"),
+                ("LARP_CPU_TARGET_PCT", "75"),
                 ("LARP_LAZY_PIPELINES", "1"),
                 ("LARP_NO_HOLD", "1"),
+                ("LARP_LAZY_PREWARM_DRAWN", "1"),
+                ("LARP_MAX_DRAWN_KEEP", "1024"),
                 ("LARP_PIPELINE_WAIT_MS", "8"),
+                ("LARP_PRELOAD_THREADS", "2"),
+                ("LARP_DSTORAGE_WORKERS", "3"),
                 ("LARP_SUBRENDER_WORKERS", "6"),
-                ("LARP_WS_TRIM_MB", "1350"),
+                ("LARP_WS_TRIM_MB", "1750"),
+                ("LARP_HEAP_MB", "64"),
+                ("LARP_TILE_HEAPS", "1"),
+                ("LARP_TEXHEAP_MB", "32"),
+                ("LARP_KEPT_MIPS_MB", "384"),
+                ("LARP_MEMORY_ORPHANS", "1"),
+                ("LARP_OWNERLESS_VIEWS", "262144"),
                 ("LARP_NO_RT", "1"),
                 ("LARP_NO_SHADOWS", "1"),
                 ("LARP_LOW_VOLUMETRIC", "1"),
@@ -1129,7 +1142,7 @@ class EngineDeckTests(unittest.TestCase):
                 ("LARP_VEHICLE_LOD_BIAS", "6.0"),
                 ("LARP_POTATO_EXTREME", "bonito"),
                 ("LARP_RAGE_CPU_CULL", "2"),
-                ("LARP_RAGE_SPIN_CAP", "64"),
+                ("LARP_RAGE_SPIN_CAP", "32"),
                 ("LARP_LEAVE_OUT", LARP_RT_SHADOW_SKIP_HASHES),
             ):
                 self.assertEqual(env.get(k), expected, f"larp 8GB {k} mismatch")
